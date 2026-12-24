@@ -220,6 +220,16 @@ details.mas summary::before{content:"+";width:22px}details.mas[open] summary::be
 .visc{overflow:auto;padding:14px;background:var(--soft);display:grid;gap:12px;justify-items:center}.visc img,.visc canvas{max-width:100%;height:auto;border-radius:6px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.14)}
 @media(max-width:600px){.shh{top:-20px;margin:-20px -16px 0;padding:20px 16px 12px}.vis{padding:0}.visbox{border-radius:0;max-height:100vh;height:100vh}.vish .btn{display:none}}
 @media(max-width:600px){.modal{padding:0;place-items:end center}.sheet{border-radius:24px 24px 0 0;max-height:94vh;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}.campos,.campos.tres{grid-template-columns:minmax(0,1fr)}.acciones .btn{flex:1 1 100%}.acciones .sp{display:none}}
+/* cuenta, al pie del menú */
+.cta{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 8px;border:0;border-radius:14px;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.cta:hover,.cta.on,.cta[aria-expanded=true]{background:var(--soft)}
+.cta .av{width:36px;height:36px}.cta-t{flex:1;min-width:0}.cta-t b,.cta-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cta-t small{font-size:12px;color:var(--mut)}.cta>svg{width:16px;height:16px;color:var(--mut)}
+.cta-m{position:fixed;left:14px;bottom:86px;width:212px;z-index:45;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 10px 30px rgba(15,25,35,.18)}
+.cta-m p{margin:0;padding:8px 12px;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere;border-bottom:1px solid var(--line2);margin-bottom:6px}
+.cta-m button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:none;font-size:14.5px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer}.cta-m button:hover{background:var(--soft)}
+@media(max-width:860px){.side .cta-m{width:236px;bottom:calc(86px + env(safe-area-inset-bottom))}.side{padding-bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media(min-width:861px){body.mini .cta{width:52px;padding:6px 8px}body.mini .cta-t,body.mini .cta>svg{display:none}body.mini .side .cta-m a{width:auto;padding:10px 12px;justify-content:flex-start}body.mini .side .cta-m a span{display:inline}}
 /* acceso */
 body.fuera .side,body.fuera .wrap,body.fuera .scrim{display:none}
 body:not(.fuera) #acceso{display:none}

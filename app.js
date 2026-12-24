@@ -756,7 +756,7 @@ function vAjustes(){
  return `<div class="head"><div><h1>Ajustes</h1><p>Los datos que van en los archivos de la DGII.</p></div></div>
  <form class="card" id="f-cfg" style="max-width:720px"><div class="campos" style="margin-top:0"><div class="campo"><label for="c-razon">Nombre completo o razón social</label><input id="c-razon" value="${esc(c.razon)}"></div><div class="campo"><label for="c-rnc">Cédula o RNC</label><input id="c-rnc" inputmode="numeric" value="${esc(fmtRNC(c.rnc))}"><span class="h">Va en el encabezado del 606 y del 607.</span></div><div class="campo"><label for="c-nom">Tu nombre (saludo)</label><input id="c-nom" value="${esc(c.nombre)}"></div><div class="campo"><label for="c-tipo">Declaras como</label><select id="c-tipo"><option value="fisica" ${c.tipo!=='empresa'?'selected':''}>Persona física</option><option value="empresa" ${c.tipo==='empresa'?'selected':''}>Empresa (SRL u otra)</option></select></div><div class="campo"><label for="c-act">Actividad principal</label><select id="c-act"><option value="servicios" ${c.act!=='bienes'?'selected':''}>Prestación de servicios</option><option value="bienes" ${c.act==='bienes'?'selected':''}>Venta de bienes</option></select><span class="h">Decide la casilla del ITBIS deducible: 51 o 50 del Anexo A.</span></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s1">Socio o dueño 1</label><input id="c-s1" value="${esc(c.socio1)}"></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s2">Socio 2 (opcional)</label><input id="c-s2" value="${esc(c.socio2)}"></div><p class="sm muted campo full soc" ${esPF()?'hidden':''} style="margin:0">Los socios salen en «Pagado por», para llevar lo que la empresa le debe a cada uno.</p></div><div class="acciones"><button class="btn" type="submit">Guardar</button></div></form>
  ${listo()?vSecuencias():''}
- <section class="card" style="max-width:720px"><h2>Tu cuenta</h2><p style="margin:0"><b>${esc(usuario?.email||'')}</b></p><div style="margin-top:14px" class="bs"><button class="btn gh" data-act="cuenta-salir">Cerrar sesión</button><button class="btn gh" data-act="cuenta-clave">Cambiar contraseña</button><button class="btn del" data-act="cuenta-borrar">Eliminar cuenta</button></div><p class="sm muted" style="margin:14px 0 0"><a href="privacidad.html" style="color:inherit">Privacidad</a> · <a href="terminos.html" style="color:inherit">Términos</a></p></section>
+ <section class="card" style="max-width:720px"><h2>Tu cuenta</h2><p style="margin:0"><b>${esc(usuario?.email||'')}</b></p><div style="margin-top:14px" class="bs"><button class="btn gh" data-act="cuenta-clave">Cambiar contraseña</button><button class="btn del" data-act="cuenta-borrar">Eliminar cuenta</button></div><p class="sm muted" style="margin:14px 0 0"><a href="privacidad.html" style="color:inherit">Privacidad</a> · <a href="terminos.html" style="color:inherit">Términos</a></p></section>
  <section class="card" style="max-width:720px" id="inst" hidden><h2>Instalar la app</h2><p class="muted" style="margin:0 0 14px">Instálala para abrirla en su propia ventana, con su ícono.</p><button class="btn" data-act="instalar">Instalar como app</button></section>
  <section class="card" style="max-width:720px"><h2>Respaldo</h2><p class="muted" style="margin:0 0 14px">Descarga en un archivo todas tus facturas, sus PDF, contactos, envíos y ajustes.</p><div class="bs"><button class="btn gh" data-act="respaldo">${BAJAR}Descargar respaldo</button><button class="btn gh" data-act="restaurar">Restaurar desde respaldo</button></div></section>
  <section class="card" style="max-width:720px"><h2>Fuentes</h2><p class="sm muted" style="margin:0">Instructivos de la DGII: Formato 606 (julio 2025), Formato 607 (septiembre 2020) e IT-1 (enero 2023), e IR-1 (2018). Exclusión del 607 para facturación 100 % electrónica: infografía «Beneficios de la Facturación Electrónica» de la DGII.</p></section>`;
@@ -1004,6 +1004,8 @@ function render(){
  $('#vista').innerHTML=(VISTAS[S.vista]||vInicio)();
  esc0.forEach(([i,v])=>{const c=document.getElementById(i);if(c)c.value=v});if(esc0.length)document.querySelectorAll('.soc').forEach(x=>x.hidden=$('#c-tipo').value!=='empresa');
  document.querySelectorAll('.side a[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===S.vista));
+ if(usuario){const n=S.cfg.nombre||usuario.nombre||usuario.email;$('#cta-n').textContent=n;$('#cta-e').textContent=$('#cta-c').textContent=usuario.email;$('#cta-i').textContent=n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}
+ $('#cta').classList.toggle('on',S.vista==='ajustes');
  if(S.vista==='ajustes')verInstalar();
  if(aid){const n=document.getElementById(aid);if(n){n.focus();try{n.setSelectionRange(ss,ss)}catch{}}}
 }
@@ -1016,6 +1018,10 @@ try{if(localStorage.getItem('dgii-mini')==='1')document.body.classList.add('mini
 $('#hb').addEventListener('click',()=>{if(innerWidth<=860){cerrarMenu();return}const m=document.body.classList.toggle('mini');try{localStorage.setItem('dgii-mini',m?'1':'0')}catch{}});
 $('#hb2').addEventListener('click',()=>{$('#side').classList.add('open');$('#scrim').classList.add('on');$('#hb2').setAttribute('aria-expanded','true')});
 $('#scrim').addEventListener('click',cerrarMenu);
+/* menú de la cuenta */
+const menuCuenta=on=>{$('#cta-m').hidden=!on;$('#cta').setAttribute('aria-expanded',String(on));if(on)$('#cta-m a').focus({focusVisible:false})};
+document.addEventListener('click',e=>{menuCuenta(!!e.target.closest('#cta')&&$('#cta-m').hidden)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cta-m').hidden){menuCuenta(false);$('#cta').focus()}});
 window.addEventListener('hashchange',ruta);
 
 document.addEventListener('click',async e=>{
