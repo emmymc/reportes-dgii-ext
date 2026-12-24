@@ -238,10 +238,7 @@ body:not(.fuera) #acceso{display:none}
 .ac-c>p{margin:8px 0 0;color:var(--mut);overflow-wrap:anywhere}
 .ac-c form{display:grid;gap:14px}
 .ac-c .btn{width:100%;min-height:50px}
-.ac-g{margin-top:24px}
-.ac-o{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:13.5px;margin:18px 0}
-.ac-o::before,.ac-o::after{content:"";flex:1;height:1px;background:var(--line)}
-.ac-o+form,.ac-c>p+form{margin-top:18px}
+.ac-c h1+form,.ac-c>p+form{margin-top:18px}
 .ac-p{position:relative}.ac-p input{padding-right:84px}
 .ac-p button{position:absolute;right:4px;top:3px;height:40px;padding:0 12px;border:0;background:none;color:var(--mut);font-size:13.5px;font-weight:600;cursor:pointer}
 .ac-l{border:0;background:none;padding:10px 4px;min-height:44px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}

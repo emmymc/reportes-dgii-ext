@@ -10,16 +10,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 let auth, fs, vista = '', codigo = '', adentro = false, creando = false;
 
 /* ---------- pantallas ---------- */
-const G = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.7H2.1v2.8C3.9 20.5 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.7 14c-.2-.7-.4-1.3-.4-2s.1-1.4.4-2V7.2H2.1C1.4 8.7 1 10.3 1 12s.4 3.3 1.1 4.8L5.7 14z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.5 2.1 7.2L5.7 10C6.6 7.4 9.1 5.4 12 5.4z"/></svg>';
-const google = `<button type="button" class="btn gh ac-g" data-a="google">${G}Continuar con Google</button><div class="ac-o">o con tu correo</div>`;
 const campo = (id, l, tipo, ac, ph = '') => `<div class="campo"><label for="${id}">${l}</label>${tipo === 'password' ? `<div class="ac-p"><input id="${id}" type="password" autocomplete="${ac}" placeholder="${ph}"><button type="button" data-a="ver" data-i="${id}" aria-label="Mostrar contraseña">Ver</button></div>` : `<input id="${id}" type="${tipo}" autocomplete="${ac}" placeholder="${ph}">`}</div>`;
 const form = (f, cuerpo, boton) => `<form data-f="${f}" novalidate>${cuerpo}<p class="ac-e" id="a-e" role="alert"></p><button class="btn" type="submit">${boton}</button></form>`;
 const ira = (v, t) => `<button type="button" class="ac-l" data-v="${v}">${t}</button>`;
 const legal = '<p class="ac-leg">Al continuar aceptas los <a href="terminos.html">términos</a> y la <a href="privacidad.html">política de privacidad</a>.</p>';
 const correo = () => esc(auth?.currentUser?.email || 'tu correo');
 const VISTAS = {
-  entrar: () => `<h1>Iniciar sesión</h1>${google}${form('entrar', campo('a-c', 'Correo', 'email', 'username', 'tu@correo.com') + campo('a-p', 'Contraseña', 'password', 'current-password'), 'Iniciar sesión')}<p class="ac-pie">${ira('olvide', 'Olvidé mi contraseña')}<br>¿No tienes cuenta? ${ira('crear', 'Crear cuenta')}</p>${legal}`,
-  crear: () => `<h1>Crear cuenta</h1>${google}${form('crear', campo('a-n', 'Nombre', 'text', 'name') + campo('a-c', 'Correo', 'email', 'email', 'tu@correo.com') + campo('a-p', 'Contraseña', 'password', 'new-password', 'Mínimo 8 caracteres'), 'Crear cuenta')}<p class="ac-pie">¿Ya tienes cuenta? ${ira('entrar', 'Iniciar sesión')}</p>${legal}`,
+  entrar: () => `<h1>Iniciar sesión</h1>${form('entrar', campo('a-c', 'Correo', 'email', 'username', 'tu@correo.com') + campo('a-p', 'Contraseña', 'password', 'current-password'), 'Iniciar sesión')}<p class="ac-pie">${ira('olvide', 'Olvidé mi contraseña')}<br>¿No tienes cuenta? ${ira('crear', 'Crear cuenta')}</p>${legal}`,
+  crear: () => `<h1>Crear cuenta</h1>${form('crear', campo('a-n', 'Nombre', 'text', 'name') + campo('a-c', 'Correo', 'email', 'email', 'tu@correo.com') + campo('a-p', 'Contraseña', 'password', 'new-password', 'Mínimo 8 caracteres'), 'Crear cuenta')}<p class="ac-pie">¿Ya tienes cuenta? ${ira('entrar', 'Iniciar sesión')}</p>${legal}`,
   olvide: () => `<h1>Recuperar contraseña</h1><p>Te enviamos un enlace para crear una nueva.</p>${form('olvide', campo('a-c', 'Correo', 'email', 'email', 'tu@correo.com'), 'Enviar enlace')}<p class="ac-pie">${ira('entrar', 'Volver a iniciar sesión')}</p>`,
   enviado: () => `<h1>Revisa tu correo</h1><p class="ac-ok">Si hay una cuenta con ese correo, te llegó un enlace para crear una contraseña nueva. Mira también en spam.</p><p class="ac-pie">${ira('entrar', 'Volver a iniciar sesión')}</p>`,
   nueva: () => `<h1>Nueva contraseña</h1>${form('nueva', campo('a-p', 'Contraseña nueva', 'password', 'new-password', 'Mínimo 8 caracteres'), 'Guardar contraseña')}`,
@@ -34,9 +32,9 @@ function ver(v) {
 /* ---------- errores ---------- */
 function error(e) {
   const c = e?.code || '';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Correo o contraseña incorrectos. Si creaste la cuenta con Google, entra con Google.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Correo o contraseña incorrectos.';
   return ({
-    'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Inicia sesión, con Google si la creaste así.',
+    'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Inicia sesión o recupera tu contraseña.',
     'auth/weak-password': 'Esa contraseña es muy débil.',
     'auth/password-does-not-meet-requirements': 'Esa contraseña no cumple los requisitos. Prueba una más larga, con números.',
     'auth/invalid-email': 'Ese correo no parece válido.',
@@ -44,15 +42,11 @@ function error(e) {
     'auth/network-request-failed': 'Sin conexión. Revisa tu internet.',
     'auth/expired-action-code': 'El enlace venció. Pide uno nuevo.',
     'auth/invalid-action-code': 'El enlace ya se usó o no es válido. Pide uno nuevo.',
-    'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permítela e inténtalo de nuevo.',
     'auth/user-disabled': 'Esta cuenta está desactivada.',
-    'auth/user-mismatch': 'Elegiste otra cuenta de Google. Usa la misma con la que entraste.',
     'auth/operation-not-allowed': 'Esa forma de entrar todavía no está activada.',
     'auth/unauthorized-domain': 'Esta dirección web no está autorizada para iniciar sesión.'
   })[c] || 'Algo salió mal. Inténtalo de nuevo.' + (c ? ' (' + c + ')' : '');
 }
-const cancelado = e => /popup-closed|cancelled-popup/.test(e?.code || '');
-const proveedor = () => { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
 /* el enlace del correo regresa a la app */
 async function conRegreso(fn) {
   try { return await fn({ url: location.origin + location.pathname }); }
@@ -68,9 +62,8 @@ caja.addEventListener('click', async e => {
   if (a === 'otro') return auth.signOut();
   b.disabled = true; err('');
   try {
-    if (a === 'google') await auth.signInWithPopup(proveedor());
     if (a === 'reenviar') { await conRegreso(o => auth.currentUser.sendEmailVerification(o)); toast('Correo reenviado'); setTimeout(() => { b.disabled = false; }, 30000); return; }
-  } catch (x) { if (!cancelado(x)) err(error(x)); }
+  } catch (x) { err(error(x)); }
   b.disabled = false;
 });
 caja.addEventListener('submit', async e => {
@@ -180,14 +173,13 @@ const descargas = {
 /* ---------- sesión ---------- */
 const COLECCIONES = ['compras', 'ventas', 'contactos', 'meses', 'secuencias', 'gastos', 'recurrentes', 'config', 'archivos'];
 const mia = u => fs.collection('users').doc(u.uid);
-const con = (u, id) => u.providerData.some(p => p.providerId === id);
 function entrar(u) {
   if (adentro) return; adentro = true; vista = ''; caja.innerHTML = ''; document.body.classList.remove('fuera');
   const base = mia(u);
   window.App.iniciar({
     db: { collection: c => base.collection(c), doc: p => fs.doc(base.path + '/' + p), batch: () => fs.batch() },
     archivos: crearArchivos(base.collection('archivos')), descargas,
-    usuario: { email: u.email, nombre: u.displayName || '', clave: con(u, 'password'), google: con(u, 'google.com') }
+    usuario: { email: u.email, nombre: u.displayName || '' }
   });
 }
 /* al salir se borra la copia de los datos que queda en este dispositivo */
@@ -202,24 +194,23 @@ window.Acceso = {
     try { await conRegreso(o => auth.sendPasswordResetEmail(auth.currentUser.email, o)); toast('Te enviamos un enlace para cambiarla'); } catch (e) { toast(error(e)); }
   },
   eliminar() {
-    const u = auth.currentUser, clave = con(u, 'password'), d = document.getElementById('dlg');
-    d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-el"><form class="sheet chico" id="f-el" novalidate><h2 id="t-el">¿Eliminar tu cuenta?</h2><p class="muted">Se borran para siempre tu cuenta, tus facturas y tus PDF. Descarga un respaldo antes si lo necesitas.</p>${clave ? campo('el-p', 'Escribe tu contraseña', 'password', 'current-password').replace(/<button.*?<\/button>/, '') : '<p class="muted">Google te pedirá confirmar que eres tú.</p>'}<p class="ac-e" role="alert" style="margin-top:10px"></p><div class="acciones"><button type="button" class="btn gh" data-no>Cancelar</button><button class="btn rojo" type="submit">Eliminar todo</button></div></form></div>`;
+    const u = auth.currentUser, d = document.getElementById('dlg');
+    d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-el"><form class="sheet chico" id="f-el" novalidate><h2 id="t-el">¿Eliminar tu cuenta?</h2><p class="muted">Se borran para siempre tu cuenta, tus facturas y tus PDF. Descarga un respaldo antes si lo necesitas.</p>${campo('el-p', 'Escribe tu contraseña', 'password', 'current-password').replace(/<button.*?<\/button>/, '')}<p class="ac-e" role="alert" style="margin-top:10px"></p><div class="acciones"><button type="button" class="btn gh" data-no>Cancelar</button><button class="btn rojo" type="submit">Eliminar todo</button></div></form></div>`;
     const f = d.querySelector('form'), er = f.querySelector('.ac-e'), b = f.querySelector('.rojo');
     f.querySelector('[data-no]').onclick = () => { d.innerHTML = ''; };
     f.onsubmit = async e => {
       e.preventDefault(); e.stopPropagation(); b.disabled = true; er.textContent = '';
       try {
-        if (clave) await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, f.querySelector('input').value));
-        else await u.reauthenticateWithPopup(proveedor());
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, f.querySelector('input').value));
         b.textContent = 'Eliminando…';
         for (const c of COLECCIONES) for (;;) {
           const s = await mia(u).collection(c).limit(c === 'archivos' ? 8 : 400).get({ source: 'server' }); if (s.empty) break;
           const l = fs.batch(); s.docs.forEach(x => l.delete(x.ref)); await l.commit();
         }
         await limpiar(); await u.delete();
-      } catch (x) { if (!cancelado(x)) er.textContent = error(x); b.disabled = false; b.textContent = 'Eliminar todo'; }
+      } catch (x) { er.textContent = error(x); b.disabled = false; b.textContent = 'Eliminar todo'; }
     };
-    f.querySelector('input,[data-no]').focus();
+    f.querySelector('input').focus();
   }
 };
 

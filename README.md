@@ -1,6 +1,6 @@
 # Reportes DGII · emmymc
 
-App web para llevar facturas y preparar el 606, 607, IT-1 e IR-1. Cada persona crea su cuenta, con correo o con Google, y ve solo su información.
+App web para llevar facturas y preparar el 606, 607, IT-1 e IR-1. Cada persona crea su cuenta con su correo y ve solo su información.
 
 - `index.html`, `estilos.css`, `app.js`: pantallas y cálculos.
 - `acceso.js`: cuentas, datos y archivos en Firebase.
