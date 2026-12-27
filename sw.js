@@ -1,5 +1,5 @@
 // Permite abrir la app sin internet. Siempre intenta primero la versión nueva.
-const CACHE = 'dgii-v2';
+const CACHE = 'dgii-v3';
 const BASE = ['./', 'index.html', 'estilos.css', 'app.js', 'acceso.js', 'firebase-config.js', 'manifest.json', 'icon-192.png', 'icon.png', 'apple-touch-icon.png', 'logo-claro.png', 'logo-oscuro.png', 'privacidad.html', 'terminos.html',
   'lib/firebase-app-compat.js', 'lib/firebase-auth-compat.js', 'lib/firebase-firestore-compat.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE))); });
