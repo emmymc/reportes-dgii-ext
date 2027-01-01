@@ -1,6 +1,6 @@
 # Reportes DGII · emmymc
 
-App web para llevar facturas y preparar el 606, 607, IT-1 e IR-1. Cada persona crea su cuenta con su correo y ve solo su información.
+App web para llevar facturas y preparar las declaraciones de la DGII según el registro de cada quien: persona física (606, 607, IT-1, IR-1), SRL (además IR-17 e IR-2) o RST (RS1, RS2, RS3).
 
 - `index.html`, `estilos.css`, `app.js`: pantallas y cálculos.
 - `acceso.js`: cuentas, datos y archivos en Firebase.

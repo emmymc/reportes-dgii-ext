@@ -39,7 +39,7 @@ const ncfTxt=s=>{const i=ncfInfo(s);return i.ok?i.pre+' · '+NCFT[i.base]:''};
 const VENTA_OK=['01','02','03','04','12','14','15','16'];
 
 /* ---------- estado y datos ---------- */
-const DEF={razon:'',rnc:'',nombre:'',socio1:'',socio2:'',act:'servicios',tipo:'fisica'};
+const DEF={razon:'',rnc:'',nombre:'',socio1:'',socio2:'',act:'servicios',tipo:'fisica',reg:'',desde:'',cierre:'12',anticipo:'',perfil:''};
 const S={vista:'inicio',per:'',cfg:{...DEF},compras:[],ventas:[],contactos:[],meses:[],secuencias:[],gastos:[],recurrentes:[],carg:{compras:false,ventas:false,contactos:false,meses:false,secuencias:false,gastos:false,recurrentes:false},tabC:'fact',qG:'',todoG:false,sinC:false,sinV:false,tabR:'606',qC:'',qV:'',todoC:false,todoV:false,tabK:'suplidor'};
 (()=>{const d=new Date();if(d.getDate()<=20)d.setMonth(d.getMonth()-1,1);S.per=d.getFullYear()+pad(d.getMonth()+1)})();
 const COLS=['compras','ventas','contactos','meses','secuencias','gastos','recurrentes'];
@@ -90,6 +90,7 @@ function valCompra(c,todas){
  if(num(c.itbisCosto)>num(c.itbis))E.push('El ITBIS llevado al costo no puede ser mayor que el facturado');
  if(i.base==='02')W.push('Factura de consumo: no sirve para crédito fiscal ni sustenta el gasto. Pide crédito fiscal (B01/E31)');
  if(esPF()&&(num(c.itbisRet)>0||num(c.isrRet)>0))W.push('Una persona física normalmente no es agente de retención, salvo negocio de único dueño: confírmalo antes de reportarla');
+ if(!esPF()&&i.base!=='11'&&tipoIdDe(c.rnc)===2&&num(c.serv)>0&&!num(c.isrRet))W.push('Le pagas un servicio a una persona física: normalmente debes retenerle ISR e ITBIS');
  if(!esPF()&&i.base==='11'&&num(c.itbis)>0&&!num(c.itbisRet))W.push('Comprobante de compras: normalmente debes retener el ITBIS');
  if(c.fecha&&c.fecha>hoy())W.push('La fecha está en el futuro');
  const k=dig(c.rnc)+'|'+ncfL(c.ncf);
@@ -241,7 +242,7 @@ function calcIT1_(P,prof=0){
  const f6=filas606(P).filter(y=>!y.re),adel606=r2(f6.reduce((a,y)=>a+(ncfInfo(y.c.ncf).base==='17'?num(y.c.itbis):adelC(y.c)),0));
  const ret606=r2(S.compras.filter(c=>perDe(c.fechaPago)===P).reduce((a,c)=>a+num(c.itbisRet),0));
  const itbisFact=r2(vs.reduce((a,v)=>a+sgV(v)*num(v.itbis),0));
- const pag=S.compras.filter(c=>perDe(c.fechaPago)===P),isrRetHecho=r2(pag.reduce((a,c)=>a+num(c.isrRet),0)+S.compras.filter(c=>perDe(c.fechaPago||c.fecha)===P).reduce((a,c)=>a+num(c.retExt),0));
+ const pag=S.compras.filter(c=>perDe(c.fechaPago)===P),isrRetHecho=r2(pag.reduce((a,c)=>a+num(c.isrRet),0)+S.compras.filter(c=>perDe(c.fechaPago||c.fecha)===P).reduce((a,c)=>a+num(c.retExt),0)+man17(P));
  return{A,a11n,a11,III,a19,IV,a26,a29,a31,a33,isrMe,r47,r48,r51,r52,r53,coef,r55,r56,i1,i3,i4,i9,i10,i11,i16,i21,i22,i23,i24,i25,i26,i27,sa,i29,i30,i33,i34,i38,RA,s39,s41,s42,s43,s47,s49,s50,s51,s52,s56,s58,s60,s62,s67,i68,adel606,ret606,itbisFact,isrRetHecho,itbisRetHecho:ret606,
   /* nombres que usa el resto de la app */
   c26:i26,c25:i25,c30:i30,i16x:i16,pagar:i33,nuevoSaldo:i34,total:i68,adB:i22,adS:i23,nV:vs.length,nC:cs.length,ventas:r2(vs.reduce((a,v)=>a+sgV(v)*num(v.monto),0))};
@@ -250,6 +251,7 @@ function vencimientos(P){
  const NP=perMas(P,1),f=d=>NP.slice(0,4)+'-'+NP.slice(4)+'-'+pad(d),m=mes(P),r=calcIT1(P),e7=estado607(P);
  return[
   {k:'sir17',d:10,f:f(10),t:'IR-17 · retenciones de ISR',sub:r.isrRetHecho?'Retuviste '+money(r.isrRetHecho)+' de ISR en '+perTxt(P):'No registraste retenciones de ISR: no aplica',na:!r.isrRetHecho,monto:r.isrRetHecho},
+  ...(!esPF()&&num(S.cfg.anticipo)?[{k:'santi',d:15,f:f(15),t:'Anticipo de ISR',sub:'Cuota de '+money(S.cfg.anticipo),monto:num(S.cfg.anticipo)}]:[]),
   {k:'s606',d:15,f:f(15),t:'Formato 606 · compras',sub:filas606(P).length?filas606(P).length+' registros listos para el TXT':'Sin compras: envíalo en cero (Declaraciones en cero)'},
   {k:'s607',d:15,f:f(15),t:'Formato 607 · ventas',sub:e7.t,na:!e7.req},
   (()=>{const n=S.compras.filter(c=>perDe(c.fecha)===P&&ncfInfo(c.ncf).base==='17').length;return{k:'s609',d:15,f:f(15),t:'Formato 609 · pagos al exterior',sub:n?n+(n===1?' pago al exterior (E47)':' pagos al exterior (E47)'):'Sin pagos al exterior: no aplica',na:!n}})(),
@@ -276,10 +278,10 @@ const ultVencido=()=>perMas(perDe(hoy()),+hoy().slice(8)>20?-1:-2);
 function vPendientes(){
  const head=`<div class="head"><div><h1>Declaraciones <span class="acc">pendientes</span></h1><p>Todo lo atrasado en un solo lugar. Marca cada una cuando la envíes.</p></div></div>`;
  if(!listo())return head+cargando;
- const L=S.meses.filter(m=>m.atr||m.rect),M=L.filter(m=>/^\d{6}$/.test(m.id)),A=L.filter(m=>/^A\d{4}$/.test(m.id)&&esPF()),y0=+hoy().slice(0,4);
- const add=`<section class="card"><h2>${L.length?'Agregar más meses':'Crea tu lista'}</h2><p class="muted" style="margin:0 0 12px">Pide a la DGII la lista de lo que debes y elige el primer mes que aparece. Se agregan todos desde ahí hasta ${perTxt(ultVencido())}, y el IR-1 de cada año vencido. Lo que no te toque, lo cambias después.</p><div class="bs"><select id="p-m" aria-label="Mes" style="width:auto">${MESES.map((t,i)=>`<option value="${pad(i+1)}">${t}</option>`).join('')}</select><select id="p-a" aria-label="Año" style="width:auto">${[...Array(9).keys()].map(i=>`<option ${i===3?'selected':''}>${y0-i}</option>`).join('')}</select><button class="btn" data-act="pend-add">${MAS}Agregar meses</button></div></section>`;
+ const L=S.meses.filter(m=>m.atr||m.rect),M=L.filter(m=>/^\d{6}$/.test(m.id)),A=L.filter(m=>/^A\d{4}$/.test(m.id)),y0=+hoy().slice(0,4);
+ const add=`<section class="card"><h2>${L.length?'Agregar más meses':'Crea tu lista'}</h2><p class="muted" style="margin:0 0 12px">Pide a la DGII la lista de lo que debes y elige el primer mes que aparece. Se agregan todos desde ahí hasta ${perTxt(ultVencido())}, y la declaración anual de cada año vencido. Lo que no te toque, lo cambias después.</p><div class="bs"><select id="p-m" aria-label="Mes" style="width:auto">${MESES.map((t,i)=>`<option value="${pad(i+1)}">${t}</option>`).join('')}</select><select id="p-a" aria-label="Año" style="width:auto">${[...Array(9).keys()].map(i=>`<option ${i===3?'selected':''}>${y0-i}</option>`).join('')}</select><button class="btn" data-act="pend-add">${MAS}Agregar meses</button></div></section>`;
  if(!L.length)return head+add;
- const K=['s606','s607','sit1'],nom={s606:'606',s607:'607',sit1:'IT-1',sir1:'IR-1'},it=[...M.flatMap(m=>K.map(k=>[m,k])),...A.map(m=>[m,'sir1'])].filter(([m,k])=>!m['na_'+k]),hechas=it.filter(([m,k])=>m[k]).length,pc=it.length?Math.round(hechas/it.length*100):0;
+ const K=['s606','s607','sit1'],nom={s606:'606',s607:'607',sit1:'IT-1',sir1:'Declaración anual'},it=[...M.flatMap(m=>K.map(k=>[m,k])),...A.map(m=>[m,'sir1'])].filter(([m,k])=>!m['na_'+k]),hechas=it.filter(([m,k])=>m[k]).length,pc=it.length?Math.round(hechas/it.length*100):0;
  const sel=(m,k)=>`<select class="ps ${m[k]?'c-o':m['na_'+k]?'':'c-w'}" data-pend="${m.id}|${k}" aria-label="${nom[k]} de ${m.id[0]==='A'?m.id.slice(1):perTxt(m.id)}"><option value="p">Pendiente</option><option value="e" ${m[k]?'selected':''}>Enviada</option><option value="n" ${!m[k]&&m['na_'+k]?'selected':''}>No me toca</option></select>`;
  const quitar=m=>`<button class="x" data-act="pend-del" data-k="${m.id}" aria-label="Quitar de la lista" title="Quitar de la lista">${EQUIS}</button>`;
  const nF=P=>S.ventas.concat(S.compras).filter(x=>perDe(x.fecha)===P).length;
@@ -288,12 +290,13 @@ function vPendientes(){
  const years=[...new Set(L.map(m=>m.id.replace('A','').slice(0,4)))].sort();
  return head+`<section class="card"><div class="it-tot" style="display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:flex-end"><div><span class="lbl">Avance</span><div class="big num">${hechas} de ${it.length}</div></div><div class="it-desg"><div><span>IT-1 sin enviar, según tus facturas</span><b class="num">${money(porPagar)}</b></div><div class="sm muted">Sin recargos ni intereses.</div></div></div><div class="barra" role="img" aria-label="${pc} % enviado"><i style="width:${pc}%"></i></div>${sig?`<div class="bs"><button class="btn" data-act="pend-ir" data-k="${sig.id}">Seguir con ${perTxt(sig.id)}</button></div>`:'<p style="margin:0"><b>No quedan meses pendientes en tu lista.</b></p>'}</section>`
  +years.map(y=>{const ms=M.filter(m=>m.id.startsWith(y)).sort((a,b)=>a.id.localeCompare(b.id)),a=A.find(m=>m.id==='A'+y);
-  return `<section class="card"><h2>${y}</h2><div class="tw"><table class="stack pend"><thead><tr><th>Mes</th><th>Facturas</th><th>606</th><th>607</th><th>IT-1</th><th></th></tr></thead><tbody>${ms.map(m=>{const n=nF(m.id);return `<tr><td><button class="lnk pm" data-act="pend-ir" data-k="${m.id}">${MESES[+m.id.slice(4)-1]}</button>${m.rect?' <span class="chip c-i">Rectifica</span>':''}</td><td class="sm">${n?n+(n===1?' factura':' facturas'):'<span class="muted">Ninguna</span>'}</td>${K.map(k=>`<td>${sel(m,k)}</td>`).join('')}<td class="r">${quitar(m)}</td></tr>`}).join('')}${a?`<tr><td><button class="lnk pm" data-act="pend-ir" data-k="${a.id}">IR-1 del año</button>${a.rect?' <span class="chip c-i">Rectifica</span>':''}</td><td></td><td>${sel(a,'sir1')}</td><td></td><td></td><td class="r">${quitar(a)}</td></tr>`:''}</tbody></table></div></section>`}).join('')
- +`<section class="card"><h2>El orden que conviene</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Del mes más viejo al más nuevo: el saldo a favor de un IT-1 pasa al siguiente.</li><li>En cada mes, primero el 606 y el 607, y después el IT-1.</li><li>Al terminar los 12 meses, el IR-1 de ese año.</li><li>Un mes «Ninguna» se presenta en cero solo si de verdad no hubo compras ni ventas.</li></ol></section>`+add;
+  return `<section class="card"><h2>${y}</h2><div class="tw"><table class="stack pend"><thead><tr><th>Mes</th><th>Facturas</th><th>606</th><th>607</th><th>IT-1</th><th></th></tr></thead><tbody>${ms.map(m=>{const n=nF(m.id);return `<tr><td><button class="lnk pm" data-act="pend-ir" data-k="${m.id}">${MESES[+m.id.slice(4)-1]}</button>${m.rect?' <span class="chip c-i">Rectifica</span>':''}</td><td class="sm">${n?n+(n===1?' factura':' facturas'):'<span class="muted">Ninguna</span>'}</td>${K.map(k=>`<td>${sel(m,k)}</td>`).join('')}<td class="r">${quitar(m)}</td></tr>`}).join('')}${a?`<tr><td><button class="lnk pm" data-act="pend-ir" data-k="${a.id}">${nomAnual(y)} del año</button>${a.rect?' <span class="chip c-i">Rectifica</span>':''}</td><td></td><td>${sel(a,'sir1')}</td><td></td><td></td><td class="r">${quitar(a)}</td></tr>`:''}</tbody></table></div></section>`}).join('')
+ +`<section class="card"><h2>El orden que conviene</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Del mes más viejo al más nuevo: el saldo a favor de un IT-1 pasa al siguiente.</li><li>En cada mes, primero el 606 y el 607, y después el IT-1.</li><li>Al terminar los 12 meses, la declaración anual.</li><li>Un mes «Ninguna» se presenta en cero solo si de verdad no hubo compras ni ventas.</li></ol></section>`+add;
 }
 
 /* ---------- vista: cierre del mes ---------- */
 function vInicio(){
+ if(esRST())return vInicioRST(S.per);
  const P=S.per,r=calcIT1(P),V=vencimientos(P),d=new Date(),h=d.getHours();
  const saludo=h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';
  const f6=filas606(P),e6=f6.filter(x=>valCompra(x.c).E.length),vs=S.ventas.filter(v=>perDe(v.fecha)===P),e7=vs.filter(v=>valVenta(v).E.length);
@@ -302,7 +305,7 @@ function vInicio(){
  if(!rncOk())al.push(['r','Completa tus datos','El 606 y el 607 llevan tu cédula o RNC en el encabezado','Ajustes','ajustes']);
  if(e6.length)al.push(['r',e6.length+(e6.length===1?' factura recibida tiene errores':' facturas recibidas tienen errores'),'Corrígelas antes de generar el 606','Recibidas','compras']);
  if(e7.length)al.push(['r',e7.length+(e7.length===1?' factura emitida tiene errores':' facturas emitidas tienen errores'),'Corrígelas antes de generar el 607','Emitidas','ventas']);
- {const h=hoy(),Y=String(+h.slice(0,4)-1);if(esPF()&&h.slice(5)<='03-31'&&!mes('A'+Y).sir1)al.push(['','IR-1 de '+Y+': vence el 31 de marzo','Revisa el resumen anual en la pestaña IR-1','IR-1','reportes'])}
+ al.push(...alAnual());
  {const q=S.meses.filter(m=>(m.atr||m.rect)&&/^\d{6}$/.test(m.id)&&['s606','s607','sit1'].some(k=>!m[k]&&!m['na_'+k])).length;if(q)al.push(['r',q+(q===1?' mes atrasado':' meses atrasados'),'Sigue por el más viejo','Pendientes','pendientes'])}
  const sinPago=S.compras.filter(c=>perDe(c.fecha)===P&&+c.fp===4&&!c.fechaPago).length;
  if(sinPago)al.push(['',sinPago+(sinPago===1?' compra a crédito sin fecha de pago':' compras a crédito sin fecha de pago'),'Pon la fecha cuando la pagues; si hubo retención, la necesita','Recibidas','compras']);
@@ -318,7 +321,7 @@ function vInicio(){
  const dd=deudas();['s1','s2'].forEach(k=>{if(dd[k].length)al.push(['g','La empresa le debe '+money(sumD(dd[k]))+' a '+quienTxt(k),dd[k].length+(dd[k].length===1?' pago sin reembolsar':' pagos sin reembolsar'),'Pagos','gastos'])});
  if(Math.abs(r.itbisFact-r.i16)>1)al.push(['','El ITBIS de tus facturas no es el 18 % exacto','Facturado '+money(r.itbisFact)+' · calculado '+money(r.i16)+'. Revisa ventas exentas','IT-1','reportes']);
  const vencHTML=V.map(x=>{const dd=diasA(x.f),est=x.hecho?`<span class="chip c-o">Enviado ${fEnv(x.hecho)}</span>`:x.na?`<span class="chip">No aplica</span>`:mes(P).rect?'<span class="chip c-i">Rectificando</span>':dd<0&&mes(P).atr?'<span class="chip c-w">Atrasada</span>':dd<0?`<span class="chip c-e">Venció hace ${-dd} d</span>`:dd<=3?`<span class="chip c-e">${dd===0?'Vence hoy':'En '+dd+' d'}</span>`:`<span class="chip c-w">En ${dd} d</span>`;
-  return `<div class="venc ${x.hecho||x.na?'hecho':''}"><span class="d"><b>${x.d}</b><small>${MESES[+x.f.slice(5,7)-1].slice(0,3)}</small></span><span class="t"><b>${x.t}</b><span>${esc(x.sub)}</span></span><span class="e">${est}${(()=>{if(x.na||!['sit1','sir17'].includes(x.k)||!(x.monto>0))return'';const p=pagoImp(x.k,P);return p?`<span class="chip c-o">Pagado ${fDMY(p.fecha)}</span>`:`<button class="btn mini" data-act="pagar-imp" data-k="${x.k}">Registrar pago</button>`})()}${x.na?'':`<button class="btn gh mini" data-act="marcar" data-k="${x.k}">${x.hecho?'Desmarcar':'Ya lo envié'}</button>`}</span></div>`}).join('');
+  return `<div class="venc ${x.hecho||x.na?'hecho':''}"><span class="d"><b>${x.d}</b><small>${MESES[+x.f.slice(5,7)-1].slice(0,3)}</small></span><span class="t"><b>${x.t}</b><span>${esc(x.sub)}</span></span><span class="e">${est}${(()=>{if(x.na||!['sit1','sir17','santi'].includes(x.k)||!(x.monto>0))return'';const p=pagoImp(x.k,P);return p?`<span class="chip c-o">Pagado ${fDMY(p.fecha)}</span>`:`<button class="btn mini" data-act="pagar-imp" data-k="${x.k}">Registrar pago</button>`})()}${x.na?'':`<button class="btn gh mini" data-act="marcar" data-k="${x.k}">${x.hecho?'Desmarcar':'Ya lo envié'}</button>`}</span></div>`}).join('');
  return `<section class="card hero"><div class="t"><span class="chip" style="align-self:flex-start">Reportando ${perTxt(P)}</span><h1>${S.cfg.nombre?`${saludo}, <span class="acc">${esc(S.cfg.nombre)}</span>`:saludo}</h1><p>${pend?`Te ${pend===1?'queda 1 envío':'quedan '+pend+' envíos'} de ${perTxt(P)}.`:`Todo lo de ${perTxt(P)} está enviado.`} Las facturas se cuentan por la fecha del comprobante.</p><div class="bs" style="padding-top:4px">${perSel()}<button class="btn" data-act="nueva-compra">${ABAJO}Factura recibida</button><button class="btn gh" data-act="nueva-venta">${ARRIBA}Factura emitida</button></div></div>
  <div class="res"><span class="lbl">${r.total>0?'IT-1 · total general (casilla 68)':'Saldo a favor (casilla 34)'}</span><strong class="num ${r.total>0?'':'neg'}">${money(r.total>0?r.total:r.nuevoSaldo)}</strong><span class="sm muted">IT-1 de ${perTxt(P)}, vence el 20 de ${MESES[+perMas(P,1).slice(4)-1]}</span>
  <div class="cif"><div><b class="num">${money(r.ventas)}</b><span>Ventas sin ITBIS · ${r.nV}</span></div><div><b class="num">${money(r.i16)}</b><span>ITBIS cobrado</span></div><div><b class="num">${money(r.c25)}</b><span>ITBIS adelantado · ${r.nC} compras</span></div><div><b class="num">${money(r.c30)}</b><span>Te retuvieron ITBIS</span></div></div></div></section>
@@ -332,7 +335,7 @@ const quienTxt=k=>(QUIEN().find(x=>x[0]===k)||[])[1]||'';
 const optsQuien=sel=>`<option value="" ${sel?'':'selected'}>Sin indicar</option>`+QUIEN().filter(([k])=>sel===k||k==='empresa'||(esPF()?k==='personal':k==='s1'||(k==='s2'&&S.cfg.socio2))).map(([k,t])=>`<option value="${k}" ${sel===k?'selected':''}>${esc(t)}</option>`).join('');
 const CATG=[['impuestos','Impuestos pagados'],['bancarios','Cargos bancarios'],['menores','Gastos menores sin comprobante'],['esperando','Pagado, esperando factura'],['colaboradores','Pagos a colaboradores'],['suscripciones','Suscripciones'],['otros','Otros']];
 const catTxt=k=>(CATG.find(x=>x[0]===k)||[])[1]||'Otros';
-const IMPS=['IT-1','IR-17','Anticipo ISR','IR-2','Otro'];
+const IMPS=['IT-1','IR-17','Anticipo ISR','IR-1','IR-2','RST','Otro'];
 const montoG=g=>num(g.monto);
 const dlAQuien=()=>`<datalist id="dl-aq">${[...new Set(S.gastos.map(g=>g.aQuien).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
 /* lo que la empresa le debe a cada socio: gastos y facturas que pagó con su dinero y no se le han devuelto */
@@ -368,7 +371,7 @@ function confirmarRec(r,P){
  if(usd)toast('Escribe lo que te cobraron en pesos');
 }
 /* pago de un impuesto del Cierre del mes */
-const impDe=k=>k==='sit1'?'IT-1':'IR-17';
+const impDe=k=>k==='sit1'?'IT-1':k==='santi'?'Anticipo ISR':'IR-17';
 const pagoImp=(k,P)=>S.gastos.find(g=>g.cat==='impuestos'&&g.imp===impDe(k)&&g.impPer===P);
 
 /* vista: lengüeta de pagos y gastos */
@@ -387,11 +390,11 @@ function vGastos(){
 }
 
 /* formulario: pago o gasto sin NCF */
-const ftabs=t=>`<div class="ftabs" role="tablist" aria-label="Tipo de gasto"><button type="button" role="tab" aria-selected="${t==='c'}" class="${t==='c'?'on':''}" data-act="ftab" data-t="c">Con NCF · va en el 606</button><button type="button" role="tab" aria-selected="${t==='g'}" class="${t==='g'?'on':''}" data-act="ftab" data-t="g">Sin NCF · solo control</button></div>`;
+const ftabs=t=>ad`<div class="ftabs" role="tablist" aria-label="Tipo de gasto"><button type="button" role="tab" aria-selected="${t==='c'}" class="${t==='c'?'on':''}" data-act="ftab" data-t="c">Con NCF · va en el 606</button><button type="button" role="tab" aria-selected="${t==='g'}" class="${t==='g'?'on':''}" data-act="ftab" data-t="g">Sin NCF · solo control</button></div>`;
 function abrirGasto(g,pre,extra){
  const v=g||{fecha:hoy(),cat:'menores',moneda:'DOP',...(pre||{})},ed=!!g;
  F={tipo:'g',orig:g,adj:v.adj||null,extra:extra||null};
- $('#dlg').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-g" novalidate>
+ $('#dlg').innerHTML=ad`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-g" novalidate>
  <div class="shh"><div><h2 id="t-f">${ed?'Pago o gasto sin NCF':'Nuevo gasto'}</h2><p class="muted sm" style="margin:0">${ed?'No entra en el 606 ni en el IT-1.':'Con NCF va en el 606. Sin NCF queda solo para tu control.'}</p></div><button type="button" class="x" data-act="cerrar" aria-label="Cerrar">${EQUIS}</button></div>${ed?'':ftabs('g')}
  <div class="campos">
   <div class="campo full"><label for="g-cat">Categoría</label><select id="g-cat">${CATG.map(([k,t])=>`<option value="${k}" ${v.cat===k?'selected':''}>${t}</option>`).join('')}</select><span class="h" id="h-cat"></span></div>
@@ -421,13 +424,13 @@ function vivoG(){
  $('#c-greemb').hidden=!['s1','s2'].includes(v.pagadoPor);
  $('#c-ncfav').hidden=!F.orig||!['menores','esperando','colaboradores','otros'].includes(v.cat);
  const h={impuestos:'El pago de impuestos no es un gasto deducible: es para llevar el control.',esperando:'Ya pagaste pero falta la factura con NCF. Cuando llegue, pásala a factura recibida para que vaya en el 606.',colaboradores:'Si la persona factura con NCF, regístralo como factura recibida. Si es persona física sin factura, emítele un E41.',suscripciones:'Las suscripciones del exterior que pagas van mejor con un E47, como pago recurrente.'}[v.cat]||'';
- $('#h-cat').textContent=h;
+ $('#h-cat').textContent=adap(h);
 }
 /* formulario: pago recurrente */
 function abrirRec(r){
  const v=r||{tipo:'e47',moneda:'USD',frec:'mensual',dia:1,mes:+hoy().slice(5,7),desde:perDe(hoy()),activo:true,cat:'suscripciones'},ed=!!r;
  F={tipo:'r',orig:r};
- $('#dlg').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-r" novalidate>
+ $('#dlg').innerHTML=ad`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-r" novalidate>
  <div class="shh"><div><h2 id="t-f">${ed?esc(v.nombre):'Nuevo pago recurrente'}</h2><p class="muted sm" style="margin:0">Lo registras una vez y cada período te aparece para confirmarlo.</p></div><button type="button" class="x" data-act="cerrar" aria-label="Cerrar">${EQUIS}</button></div>
  <div class="campos">
   <div class="campo full"><label for="r-n">Nombre</label><input id="r-n" value="${esc(v.nombre||'')}" placeholder="Ej.: Correo de la empresa" autocomplete="off"></div>
@@ -631,27 +634,198 @@ function vIT1(P){
  return resumen+tabs+(sub==='anexo'?anexo:it1)+`<p class="sm muted" style="margin:16px 4px 0">Supone que todas tus ventas gravadas van al 18 %. Revisa cada casilla contra la Oficina Virtual antes de enviar.</p>`;
 }
 
+/* ---------- según el registro: persona física, SRL y RST ---------- */
+const regDe=Y=>S.cfg.reg&&S.cfg.reg!=='ns'&&+Y>=(+S.cfg.desde||0)?S.cfg.reg:'ord';
+const esRST=()=>regDe(S.per.slice(0,4))!=='ord';
+const nomAnual=Y=>{const g=regDe(Y);return g==='rstc'?'RS3':g==='rsti'?(esPF()?'RS1':'RS2'):esPF()?'IR-1':'IR-2'};
+const regTxt=Y=>{const g=regDe(Y);return (esPF()?'Persona física':'SRL / empresa')+(g==='rsti'?' · RST por ingresos':g==='rstc'?' · RST por compras':'')};
+/* último día laborable; el 27 de febrero es feriado */
+function ultLab(y,m){const d=new Date(y,m,0);while([0,6].includes(d.getDay())||(m===2&&d.getDate()===27))d.setDate(d.getDate()-1);return isoD(d)}
+const cierreM=()=>esPF()?12:(+S.cfg.cierre||12);
+const ejer=Y=>{const f=Y+pad(cierreM());return [...Array(12).keys()].map(i=>perMas(f,i-11))};
+const enPer=(p,Y)=>{const e=ejer(Y);return !!p&&p>=e[0]&&p<=e[11]};
+const enEj=(f,Y)=>enPer(perDe(f),Y);
+function limAnual(Y){if(regDe(Y)!=='ord')return ultLab(+Y+1,2);if(esPF())return (+Y+1)+'-03-31';const d=new Date(+Y,cierreM(),0);d.setDate(d.getDate()+120);return isoD(d)}
+/* textos que no aplican en el RST */
+const RSTX=[['Tus compras y gastos con NCF: lo que va en el 606.','Tus compras y gastos con NCF.'],['Facturas (606)','Facturas'],['Facturas recibidas (606)','Facturas recibidas'],['Con NCF · va en el 606','Con NCF'],['Con NCF va en el 606. Sin NCF queda solo para tu control.','Con NCF cuenta como compra. Sin NCF queda solo para tu control.'],['Compra o gasto del negocio. Va en el 606.','Compra o gasto del negocio.'],['Va en el 606 de','Mes'],[' Va en el IT-1 y, si es NCF de papel, en el 607.',''],['Mes del ITBIS','Mes'],['Papel · va en el 607','Papel'],['Tus ventas: alimentan el IT-1 y, si hay NCF de papel, el 607.','Tus ventas del año.'],[' Si el mes no tuvo compras, el 606 se envía en cero.',''],['No entra en el 606 ni en el IT-1.','Es solo para tu control.'],['No entran en el 606 ni en el IT-1.','Es solo para tu control.'],['No entra en el 606.','Es solo para tu control.'],['así va en el 606 y se deduce','así queda entre tus compras'],[' (va en el 606)',''],[' · va en el 606',''],[' · en el 606',''],['para que vaya en el 606','para que cuente como compra'],['ITBIS por adelantar','ITBIS de la compra'],['No va en el 606: se declara en el IR-17','Se declara en el IR-17'],['Va en el encabezado del 606 y del 607.','La tuya, o el RNC de tu empresa.'],['sin factura no va en el 606','sin factura no cuenta como compra'],['Los datos que van en los archivos de la DGII.','Tus datos y cómo declaras.']];
+const adap=h=>esRST()?RSTX.reduce((a,[x,y])=>a.split(x).join(y),h):h;
+const ad=(s,...v)=>adap(s.map((x,i)=>x+(i<v.length?v[i]:'')).join(''));
+
+/* registro: se pregunta una sola vez; después se cambia en Ajustes */
+function camposPerfil(p,c){
+ const y=new Date().getFullYear(),o=(v,t,s)=>`<option value="${v}" ${String(s)===String(v)?'selected':''}>${t}</option>`,rg=c.reg||(c.perfil||p==='c'?'':'?');
+ return `<div class="campo"><label for="${p}-tipo">¿Cómo estás registrado en la DGII?</label><select id="${p}-tipo">${o('fisica','Persona física',c.tipo)}${o('empresa','SRL u otra empresa',c.tipo)}</select></div>
+ <div class="campo"><label for="${p}-reg">¿Estás en el Régimen Simplificado (RST)?</label><select id="${p}-reg">${rg==='?'?o('?','Elige',rg):''}${o('','No, en el régimen ordinario',rg)}${o('rsti','Sí, por ingresos',rg)}${o('rstc','Sí, por compras',rg)}${o('ns','No sé',rg)}</select><span class="h" data-v="ns">Al RST se entra por solicitud. Si nunca lo pediste, lo normal es que estés en el ordinario. Confírmalo en tu Oficina Virtual.</span><span class="h" data-v="rst">El RST agropecuario (RS4) no está incluido.</span></div>
+ <div class="campo" data-v="rst"><label for="${p}-desde">¿Desde qué año estás en el RST?</label><select id="${p}-desde">${[...Array(9).keys()].map(i=>o(y-i,y-i,c.desde||y)).join('')}</select><span class="h">Los años anteriores quedan en el régimen ordinario.</span></div>
+ <div class="campo"><label for="${p}-act">Actividad principal</label><select id="${p}-act">${o('servicios','Prestación de servicios',c.act)}${o('bienes','Venta de bienes',c.act)}</select></div>
+ <div class="campo" data-v="emp"><label for="${p}-cierre">Mes en que cierra el año fiscal</label><select id="${p}-cierre">${[12,3,6,9].map(m=>o(m,MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1),c.cierre||12)).join('')}</select></div>`;
+}
+function verPerfil(p){const g=k=>$('#'+p+'-'+k)?.value,r=g('reg'),e=g('tipo')==='empresa',f=$('#'+p+'-tipo').closest('form');
+ const si={ns:r==='ns',rst:r==='rsti'||r==='rstc',emp:e};f.querySelectorAll('[data-v]').forEach(x=>x.hidden=!si[x.dataset.v]);f.querySelectorAll('.soc').forEach(x=>x.hidden=!e)}
+function leerPerfil(p){const g=k=>$('#'+p+'-'+k).value,reg=g('reg');return{tipo:g('tipo'),reg:reg==='?'?'':reg,desde:['rsti','rstc'].includes(reg)?g('desde'):'',act:g('act'),cierre:g('cierre'),perfil:'1'}}
+const malRNC=(r,t)=>!tipoIdDe(r)?'Revisa el número: la cédula tiene 11 dígitos y el RNC, 9.':t==='empresa'&&dig(r).length!==9?'Una empresa se registra con su RNC, de 9 dígitos.':'';
+function abrirRegistro(){
+ const c=S.cfg;F=null;
+ $('#dlg').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-reg"><form class="sheet" id="f-reg" novalidate><h2 id="t-reg">Cuéntanos cómo declaras</h2><p class="muted" style="margin:0">Con esto la app te muestra solo los formularios y fechas que te tocan. Puedes cambiarlo en Ajustes.</p>
+ <div class="campos">${camposPerfil('g',c)}<div class="campo"><label for="g-razon">Nombre completo o razón social</label><input id="g-razon" value="${esc(c.razon||usuario?.nombre||'')}" autocomplete="off"></div><div class="campo"><label for="g-rnc">Cédula o RNC</label><input id="g-rnc" inputmode="numeric" value="${esc(fmtRNC(c.rnc))}" autocomplete="off"></div></div>
+ <p class="ac-e" id="g-err" role="alert" style="margin-top:12px"></p><div class="acciones"><button class="btn" type="submit">Empezar</button><span class="sp"></span><button type="button" class="btn gh" data-act="cuenta-salir">Cerrar sesión</button></div></form></div>`;
+ verPerfil('g');$('#g-tipo').focus();
+}
+
+/* ---------- escala del ISR de personas físicas ---------- */
+const ESC=Y=>+Y>=2027?[480000,[685000,.15],[910000,.2],[4800000,.25],[Infinity,.27]]:[416220,[624329,.15],[867123,.2],[Infinity,.25]];
+/* los fijos de cada tramo hasta 2026 son los de la tabla oficial, redondeados */
+const FIJO=[0,31216,79776];
+function isrPF(x,Y,sinEx){const [ex,...t]=ESC(Y),of=+Y<=2026&&!sinEx;let a=sinEx?0:ex,i=0;for(let k=0;k<t.length;k++){const [h,q]=t[k];if(x<=a)break;if(of)i=FIJO[k];i+=(Math.min(x,h)-a)*q;a=h}return r2(i)}
+const topeEdu=Y=>+Y>=2026?r2(ESC(Y)[0]*.3):104055;
+const hayEscala=Y=>+Y>=2018&&+Y<=2027;
+
+/* ---------- IR-2: resumen anual de la empresa ---------- */
+function calcIR2(Y){
+ const r=calcIR1(Y),n=k=>num(r.m[k]),per=Math.min(n('yPer'),Math.max(0,r.antes)),neta=r2(r.antes-per),tasa=+Y>=2026&&+Y<=2028&&r.ing>=1e9?30:27,imp=r2(Math.max(0,neta)*tasa/100);
+ const d=r2(imp-r.ant-r.ret-n('yRet')-n('ySaf')),act=r2(n('yAct')*.01),difAct=Math.max(0,r2(act-imp));
+ return{...r,per,neta,tasa,imp,pagar:Math.max(0,d),favor:Math.max(0,-d),act,difAct};
+}
+const anInp=(m,k,ph)=>`<div class="monto"><span>RD$</span><input id="${k}" data-ry="${k}" inputmode="decimal" placeholder="${ph||'0.00'}" value="${m[k]===undefined||m[k]===''?'':m2(m[k])}" aria-labelledby="l-${k}"></div>`;
+const anF=(c,t,v,h='')=>`<div class="it-r"><span class="it-c">${c}</span><span class="it-t">${t}${h?`<small>${h}</small>`:''}</span><span class="it-v"><b class="num">${money(v)}</b></span></div>`;
+const anI=(m,c,t,k,h='',ph)=>`<div class="it-r es-tu"><span class="it-c">${c}</span><span class="it-t" id="l-${k}">${t}${h?`<small>${h}</small>`:''}</span><span class="it-v">${anInp(m,k,ph)}</span></div>`;
+const anSec=(t,i,x)=>`<section class="card it-s"><h2>${t}</h2>${i?`<p class="sm muted it-i">${i}</p>`:''}<div class="it-l">${x}</div></section>`;
+const anAv=l=>l.length?`<ul class="errs" style="margin-top:14px">${l.map(t=>`<li class="w">${esc(t)}</li>`).join('')}</ul>`:'';
+const anBtn=m=>`<div class="bs" style="margin-top:16px"><button class="btn gh" data-act="csv-a">${BAJAR}Exportar a Excel</button><button class="btn gh" data-act="marcar-a">${m.sir1?'Desmarcar envío':'Ya lo envié'}</button>${m.sir1?`<span class="chip c-o">Enviado ${fEnv(m.sir1)}</span>`:''}</div>`;
+function avisosAnuales(r){const av=[];
+ if(r.vacios.length)av.push('Sin facturas en '+r.vacios.join(', ')+'. Si hubo movimiento, el resumen está incompleto.');
+ if(r.errs)av.push(r.errs+(r.errs===1?' factura del año tiene':' facturas del año tienen')+' errores por corregir.');
+ return av}
+function vIR2(){
+ const Y=S.per.slice(0,4),r=calcIR2(Y),m=r.m,e=ejer(Y),lim=limAnual(Y),av=avisosAnuales(r);
+ const b=r.IT.filter(x=>x.d<-1);if(b.length)av.push('En '+b.map(x=>perTxt(x.P)).join(', ')+' hay más ventas registradas que las de tu IT-1. Revisa ese mes: el cálculo usa las facturas.');
+ if(r.fCons)av.push('Dejé fuera '+money(r.fCons)+' en facturas de consumo: no sustentan gastos.');
+ if(r.fAct)av.push('Compraste '+money(r.fAct)+' en activos. No se restan completos: escribe la depreciación del año.');
+ if(r.fSin)av.push('Dejé fuera '+money(r.fSin)+' en pagos sin NCF. Ponlos en nómina y otros gastos solo si tienen sustento.');
+ if(r.difAct)av.push('El 1 % de los activos supera el ISR liquidado: la diferencia de '+money(r.difAct)+' se paga como impuesto sobre activos, en dos cuotas.');
+ const si=l=>l.filter(x=>x[2]).map(x=>anF('',x[1],x[2])).join('');
+ return `<section class="card it-top"><div class="it-tot"><div><span class="lbl">${r.favor?'Saldo a favor de ISR estimado':'ISR a pagar estimado'}</span><div class="big num">${money(r.favor||r.pagar)}</div><p class="sm muted" style="margin:6px 0 0">Ejercicio de ${perTxt(e[0])} a ${perTxt(e[11])}. Vence el ${fDMY(lim)}. Sin recargos ni intereses.</p></div><div class="it-desg"><div><span>Ingresos</span><b class="num">${money(r.ing)}</b></div><div><span>Costos y gastos</span><b class="num">${money(r.gas)}</b></div><div><span>ISR liquidado (${r.tasa} %)</span><b class="num">${money(r.imp)}</b></div></div></div>${anAv(av)}${anBtn(m)}</section>`
+ +(lim<hoy()||m.atr||m.rect?`<section class="card">${modoSel('A'+Y,m,'Este año ya venció. ¿Qué vas a hacer con el IR-2 de '+Y+'?')}<p class="sm muted" style="margin:12px 0 0">${m.rect?'Guarda los documentos que sustentan los cambios y confirma en tu administración local si se hace en persona.':'Termina primero los meses del ejercicio. Los recargos e intereses los agrega la DGII.'}</p></section>`:'')
+ +vTraer(Y,r)
+ +anSec('Ingresos','Sin ITBIS, por la fecha de cada factura. Lo resaltado lo escribes tú.',(si(r.ING)||`<p class="muted">Sin facturas emitidas en este ejercicio.</p>`)+anI(m,'','Otros ingresos que no están en facturas','ySal')+anF('','<b>Total de ingresos</b>',r.ing))
+ +anSec('Costos y gastos','Salen de tus facturas recibidas.',(si(r.GAS)||'<p class="muted">Sin facturas recibidas que cuenten en este ejercicio.</p>')+anI(m,'','Inventario inicial','yInvI')+anI(m,'','Inventario final','yInvF','Se resta.')+anI(m,'','Nómina, TSS y otros gastos sustentados que no están en el 606','yNom','No repitas lo que ya salió arriba.')+anI(m,'','Depreciación del año','yDep')+anF('','<b>Total de costos y gastos</b>',r.gas)+anF('','<b>Beneficio o pérdida antes de impuestos</b>',r.ben))
+ +anSec('Ajustes fiscales e ISR','',anI(m,'','Ajustes positivos','yNoAd','Gastos no admitidos: multas, recargos, el propio ISR, gastos sin sustento.')+anI(m,'','Ajustes negativos','yExen','Ingresos exentos o no sujetos a ISR.')+anI(m,'','Pérdidas de años anteriores que puedes compensar','yPer','Solo la parte que la ley te permite usar este año. Pídesela a tu contador.')+anF('','<b>Renta neta imponible</b>',r.neta)+anF('',`<b>ISR liquidado (${r.tasa} %)</b>`,r.imp))
+ +anSec('Lo que ya pagaste','',anF('','ISR que te retuvieron, según tus facturas',r.ret)+anI(m,'','Otras retenciones','yRet')+anI(m,'','Anticipos pagados','yAnt',r.antAuto?'Tomé '+money(r.antAuto)+' de los pagos registrados como «Anticipo ISR». Escríbelo solo si es distinto.':'',m2(r.antAuto))+anI(m,'','Saldo a favor del año anterior','ySaf')+anF('','<b>'+(r.favor?'Saldo a favor':'Diferencia a pagar')+'</b>',r.favor||r.pagar))
+ +anSec('Impuesto sobre activos','Se compara con el ISR liquidado y solo se paga la diferencia.',anI(m,'','Total de activos imponibles','yAct','Sale del balance general.')+anF('','1 % de los activos',r.act)+anF('','<b>Impuesto sobre activos a pagar</b>',r.difAct))
+ +`<section class="card"><h2>Lo que completa tu contador</h2><ul style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Balance general y estado de resultados.</li><li>Activos fijos y su depreciación.</li><li>Ajustes fiscales (Anexo G).</li><li>Beneficiario final (Anexos H-1 y H-2), obligatorios en cada declaración.</li></ul><p class="sm muted" style="margin:12px 0 0">Este resumen es la base del IR-2, no la declaración. Los anexos se envían antes que el IR-2.</p></section>`;
+}
+
+/* ---------- IR-17: retenciones que hace la empresa ---------- */
+const tasaPF=f=>f&&f<'2026-07-01'?10:15;
+const R17=[['r17div','Dividendos pagados (10 %)'],['r17comp','Retribuciones complementarias'],['r17otr','Otras retenciones que no están en facturas']];
+const man17=P=>{const m=mes(P);return r2(R17.reduce((a,[k])=>a+num(m[k]),0))};
+function vIR17(P){
+ const m=mes(P),l=S.compras.filter(c=>perDe(c.fechaPago)===P&&num(c.isrRet)>0),x=S.compras.filter(c=>perDe(c.fechaPago||c.fecha)===P&&num(c.retExt)>0),tot=calcIT1(P).isrRetHecho;
+ const av=l.filter(c=>[1,2].includes(+c.tipoRet)&&tipoIdDe(c.rnc)===2&&Math.abs(num(c.isrRet)-totC(c)*tasaPF(c.fechaPago)/100)>1).map(c=>(c.nombre||fmtRNC(c.rnc))+': retuviste '+money(c.isrRet)+' y el '+tasaPF(c.fechaPago)+' % sería '+money(totC(c)*tasaPF(c.fechaPago)/100)+'.');
+ const grupo=RET.map((t,i)=>{const g=l.filter(c=>+c.tipoRet===i);return i&&g.length?anF('',t,g.reduce((a,c)=>a+num(c.isrRet),0),'Sobre '+money(g.reduce((a,c)=>a+totC(c),0))+', '+g.length+(g.length===1?' factura':' facturas')):''}).join('')+(x.length?anF('','Pagos al exterior',x.reduce((a,c)=>a+num(c.retExt),0),'Sobre '+money(x.reduce((a,c)=>a+totC(c),0))):'');
+ return `<section class="card it-top"><div class="it-tot"><div><span class="lbl">ISR retenido por pagar</span><div class="big num">${money(tot)}</div><p class="sm muted" style="margin:6px 0 0">Vence el 10 de ${MESES[+perMas(P,1).slice(4)-1]}. Cuenta por la fecha en que pagaste.</p></div></div>${anAv(av)}<div class="bs" style="margin-top:16px"><button class="btn gh" data-act="marcar" data-k="sir17">${m.sir17?'Desmarcar envío':'Ya lo envié'}</button>${m.sir17?`<span class="chip c-o">Enviado ${fEnv(m.sir17)}</span>`:''}</div></section>`
+ +anSec('Retenciones del mes','',(grupo||'<p class="muted">No registraste retenciones en facturas pagadas este mes.</p>')+R17.map(([k,t])=>`<div class="it-r es-tu"><span class="it-c"></span><span class="it-t" id="l-${k}">${t}</span><span class="it-v"><div class="monto"><span>RD$</span><input id="${k}" data-r17="${k}" inputmode="decimal" placeholder="0.00" value="${m[k]===undefined||m[k]===''?'':m2(m[k])}" aria-labelledby="l-${k}"></div></span></div>`).join('')+anF('','<b>Total</b>',tot))
+ +`<section class="card"><h2>A quién le retienes</h2><p style="margin:0">A las personas físicas, por honorarios y alquileres: 10 % en pagos hasta junio de 2026 y 15 % desde julio de 2026. Al registrar la factura, la app te ofrece calcularlo. La retención de salarios (IR-3) y la TSS no están incluidas.</p></section>`;
+}
+
+/* ---------- RST: RS1, RS2 y RS3 ---------- */
+const TOPE={2026:{rsti:12068181.09,rstc:55485890.09}};
+function calcRST(Y){
+ const m=mes('A'+Y),n=k=>num(m[k]),b=o=>ncfInfo(o.ncf).base,sum=(l,f)=>r2(l.reduce((a,x)=>a+f(x),0)),g=regDe(Y),pf=esPF();
+ const vs=S.ventas.filter(v=>anoDe(v.fecha)===Y),cs=S.compras.filter(c=>anoDe(c.fecha)===Y),sg=c=>b(c)==='04'?-1:1,pos=vs.filter(v=>b(v)!=='04'),tg=(...t)=>sum(pos.filter(v=>t.includes(+v.ting||1)),v=>num(v.monto));
+ const ING=[[S.cfg.act==='bienes'?'Ventas de bienes':pf?'Servicios y honorarios':'Servicios',tg(1)],['Alquileres',tg(4)],['Otros ingresos',tg(3,6)],['Ingresos financieros',tg(2)],['Venta de activos',tg(5)],['Notas de crédito',-sum(vs.filter(v=>b(v)==='04'),v=>num(v.monto))]];
+ const ing=r2(ING.reduce((a,x)=>a+x[1],0)+n('yFal')),ret=sum(S.ventas.filter(v=>anoDe(v.fechaRet)===Y),v=>num(v.isrRet)),cred=r2(ret+n('yRet')+n('yAnt')+n('ySaf'));
+ const o={m,g,pf,ING,ing,ret,cred,nV:vs.length,nC:cs.length,vs,cs,errs:cs.filter(c=>valCompra(c).E.length).length+vs.filter(v=>valVenta(v).E.length).length};
+ if(g==='rsti'){
+  o.grav=Math.max(0,r2(ing-n('yExen')));
+  if(pf){o.adm=r2(o.grav*.4);o.topeEd=r2(Math.min(o.grav*.1,topeEdu(Y)));o.edu=Math.min(n('yEdu'),o.topeEd);o.neta=Math.max(0,r2(o.grav-o.adm-o.edu));o.imp=hayEscala(Y)?isrPF(o.neta,Y):0}
+  else o.imp=r2(o.grav*.07);
+ }else{
+  const ok=cs.filter(c=>b(c)!=='02'),val=c=>sg(c)*totC(c);
+  o.suj=sum(ok.filter(c=>+c.tbs===9),val);o.noSuj=sum(ok.filter(c=>+c.tbs!==9),val);o.fCons=sum(cs.filter(c=>b(c)==='02'),val);
+  o.comp=Math.max(0,r2(o.suj+n('yImp')+n('yAj')));
+  const ant=mes('A'+(+Y-1));o.mar=m.yMar===undefined||m.yMar===''?num(ant.yMar):n('yMar');o.pit=num(m.yPit)||num(ant.yPit)||100;
+  o.neta=r2(o.comp*o.mar/100);o.isr=pf?isrPF(o.neta,Y,true):r2(o.neta*.27);o.itb=r2(o.neta*.18*o.pit/100);o.imp=r2(o.isr+o.itb);
+ }
+ const d=r2(o.imp-cred);o.pagar=Math.max(0,d);o.favor=Math.max(0,-d);
+ const ms=g==='rsti'&&pf?[2,8]:[3,6,9,12],c=Math.floor(o.pagar/ms.length*100)/100;
+ o.cuotas=ms.map((q,i)=>({k:'cuo'+(i+1),f:ultLab(+Y+1,q),m:i===ms.length-1?r2(o.pagar-c*(ms.length-1)):c,hecho:m['cuo'+(i+1)]||''}));
+ return o;
+}
+function vRST(Y){
+ const r=calcRST(Y),m=r.m,F_=nomAnual(Y),lim=limAnual(Y),i=r.g==='rsti',av=[],tp=(TOPE[Y]||{})[r.g],base=i?r.ing:r.comp;
+ if(r.errs)av.push(r.errs+(r.errs===1?' factura del año tiene':' facturas del año tienen')+' errores por corregir.');
+ if(tp&&base>tp)av.push('Pasaste el tope de '+money(tp)+' para seguir en el RST. Consulta en la DGII qué debes hacer.');
+ else if(tp&&base>tp*.85)av.push('Vas por '+Math.round(base/tp*100)+' % del tope del RST ('+money(tp)+').');
+ if(+Y>=2027)av.push('La Ley 30-26 cambió los topes y las categorías del RST. Confirma en la DGII las reglas de '+Y+' antes de declarar: este cálculo usa las anteriores.');
+ if(i&&r.pf&&!hayEscala(Y))av.push('La escala de '+Y+' no está incluida: aquí no se calcula el impuesto.');
+ if(i&&!r.pf)av.push('Usé los ingresos sin ITBIS. La tasa del 7 % cubre el ISR y el ITBIS.');
+ if(!i&&!r.mar)av.push('Falta el margen de tu actividad: sin él no se calcula el impuesto.');
+ if(!i&&r.fCons)av.push('Dejé fuera '+money(r.fCons)+' en facturas de consumo.');
+ if(!i&&r.pf&&r.neta>ESC(Y)[1][0])av.push('Apliqué la tasa por tramos y sin la exención. Compárala con la que te ponga la Oficina Virtual.');
+ const top=`<section class="card it-top"><div class="it-tot"><div><span class="lbl">${r.favor?'Saldo a favor estimado':'Impuesto a pagar estimado'}</span><div class="big num">${money(r.favor||r.pagar)}</div><p class="sm muted" style="margin:6px 0 0">${F_} de ${Y}. Vence el ${fDMY(lim)}. Sin recargos ni intereses.</p></div><div class="it-desg"><div><span>${i?'Ingresos del año':'Compras que cuentan'}</span><b class="num">${money(base)}</b></div>${i?'':`<div><span>ISR</span><b class="num">${money(r.isr)}</b></div><div><span>ITBIS</span><b class="num">${money(r.itb)}</b></div>`}<div><span>Impuesto liquidado</span><b class="num">${money(r.imp)}</b></div></div></div>${anAv(av)}${anBtn(m)}</section>`;
+ const cuo=r.pagar?`<section class="card"><h2>${r.cuotas.length===2?'Dos cuotas':'Cuatro cuotas'}</h2>${r.cuotas.map((c,j)=>`<div class="venc ${c.hecho?'hecho':''}"><span class="d"><b>${+c.f.slice(8)}</b><small>${MESES[+c.f.slice(5,7)-1].slice(0,3)}</small></span><span class="t"><b>Cuota ${j+1} · ${money(c.m)}</b><span>${fDMY(c.f)}</span></span><span class="e">${c.hecho?`<span class="chip c-o">Pagada ${fDMY(c.hecho)}</span>`:diasA(c.f)<0?'<span class="chip c-e">Vencida</span>':''}<button class="btn gh mini" data-act="cuota" data-k="${c.k}">${c.hecho?'Desmarcar':'Ya la pagué'}</button></span></div>`).join('')}<p class="sm muted" style="margin:10px 0 0">Cada fecha es el último día laborable del mes. Revisa si hay feriados.</p></section>`:'';
+ const cr=anSec('Lo que ya te retuvieron o pagaste','',anF('','ISR que te retuvieron, según tus facturas',r.ret)+anI(m,'','Otras retenciones','yRet','Con su certificación.')+anI(m,'','Anticipos y pagos a cuenta','yAnt')+anI(m,'','Saldo a favor anterior','ySaf')+anF('','<b>'+(r.favor?'Saldo a favor':'Diferencia a pagar')+'</b>',r.favor||r.pagar));
+ let cu='';
+ if(i){
+  cu=anSec('Ingresos','Por la fecha de cada factura, sin ITBIS. Lo resaltado lo escribes tú.',(r.ING.filter(x=>x[1]).map(x=>anF('',x[0],x[1])).join('')||`<p class="muted">Sin facturas emitidas en ${Y}.</p>`)+anI(m,'','Ingresos que no están en facturas','yFal')+anF('','<b>Total de ingresos</b>',r.ing)+anI(m,r.pf?'10':'','Ingresos exentos incluidos arriba','yExen','Necesitas certificaciones que los avalen.')+anF('','<b>Ingresos gravados</b>',r.grav))
+  +(r.pf?anSec('Impuesto','No tienes que sustentar gastos: la ley admite el 40 %.',anF('','40 % de gastos admitidos',-r.adm)+anI(m,'16','Gastos educativos','yEdu','Tope de este año: '+money(r.topeEd)+'.')+anF('','<b>Renta neta, antes de la exención</b>',r.neta,'Exención anual: '+money(ESC(Y)[0])+'.')+anF('','<b>Impuesto liquidado</b>',r.imp)):anSec('Impuesto','',anF('','<b>7 % de los ingresos</b>',r.imp)));
+ }else{
+  cu=anSec('Compras','Cuentan las que registraste como «parte del costo de venta», sin ITBIS.',anF('','Compras de mercancía',r.suj)+anI(m,'','Importaciones','yImp')+anI(m,'','Ajuste','yAj','Lo que falte o sobre contra el total que trae la DGII. Puede ser negativo.')+anF('7','<b>Compras que cuentan</b>',r.comp)+anF('3','No sujetas: servicios, banco y otros gastos',r.noSuj,'No entran en el cálculo.'))
+  +anSec('Impuesto','El margen depende de tu actividad. Está en el Anexo D de la Norma 07-14 y la Oficina Virtual lo pone sola en la casilla 8 del RS3.',`<div class="it-r es-tu"><span class="it-c">8</span><span class="it-t" id="l-yMar">Margen de tu actividad, en %</span><span class="it-v"><input id="yMar" data-ry="yMar" inputmode="decimal" style="width:130px;text-align:right" placeholder="0.00" value="${r.mar||''}" aria-labelledby="l-yMar"></span></div>`+anF('12','<b>Renta neta imponible</b>',r.neta)+anF('',r.pf?'ISR, según tu tramo':'ISR (27 %)',r.isr)+`<div class="it-r es-tu"><span class="it-c"></span><span class="it-t" id="l-yPit">Parte del margen que paga ITBIS</span><span class="it-v"><select id="yPit" data-ry="yPit" style="width:auto" aria-labelledby="l-yPit">${[[100,'100 %, general'],[60,'60 %, sobre todo alimentos'],[25,'25 %, farmacia']].map(([v,t])=>`<option value="${v}" ${r.pit===v?'selected':''}>${t}</option>`).join('')}</select></span></div>`+anF('','ITBIS (18 %)',r.itb)+anF('','<b>Impuesto liquidado</b>',r.imp));
+ }
+ return top+cuo+cu+cr+`<section class="card"><h2>Lo que te ahorra el RST</h2><p style="margin:0">No envías 606, 607 ni IT-1 cada mes, y no pagas anticipos. Sigues emitiendo tus facturas con NCF y guardando las de tus compras. Si le retienes a alguien, consulta en la DGII si te toca el IR-17.</p><p class="sm muted" style="margin:10px 0 0">Es una guía: compara el resultado con el ${F_} de la Oficina Virtual antes de enviarlo.</p></section>`;
+}
+function csvRST(Y){const r=calcRST(Y),f=m2,R=[['Resumen '+nomAnual(Y),Y],['Contribuyente',S.cfg.razon||'',fmtRNC(S.cfg.rnc)],[]];
+ if(r.g==='rsti')R.push(...r.ING.filter(x=>x[1]).map(x=>[x[0],f(x[1])]),['Ingresos sin factura',f(num(r.m.yFal))],['Total de ingresos',f(r.ing)],['Ingresos gravados',f(r.grav)],...(r.pf?[['40 % admitido',f(-r.adm)],['Gastos educativos',f(-r.edu)],['Renta neta',f(r.neta)]]:[]));
+ else R.push(['Compras que cuentan',f(r.comp)],['No sujetas',f(r.noSuj)],['Margen %',r.mar],['Renta neta imponible',f(r.neta)],['ISR',f(r.isr)],['ITBIS',f(r.itb)]);
+ R.push(['Impuesto liquidado',f(r.imp)],['Retenciones y pagos',f(r.cred)],['Diferencia a pagar',f(r.pagar)],['Saldo a favor',f(r.favor)],[],['Facturas emitidas'],['Fecha','Cliente','RNC/Cédula','NCF','Monto','ITBIS','ISR retenido']);
+ const o=l=>l.slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+ o(r.vs).forEach(v=>R.push([fDMY(v.fecha),v.nombre,+v.tid===3?v.rnc:fmtRNC(v.rnc),ncfL(v.ncf),f(sgV(v)*num(v.monto)),f(sgV(v)*num(v.itbis)),f(num(v.isrRet))]));
+ R.push([],['Facturas recibidas'],['Fecha','Suplidor','RNC/Cédula','NCF','Tipo de gasto','Monto sin ITBIS']);o(r.cs).forEach(c=>R.push([fDMY(c.fecha),c.nombre,fmtRNC(c.rnc),ncfL(c.ncf),TBS[+c.tbs]||'',f(sgV(c)*totC(c))]));
+ return '\ufeff'+R.map(x=>x.map(csvEsc).join(',')).join('\r\n')}
+/* avisos de la declaración anual y de las cuotas */
+function alAnual(){
+ const al=[],y=+hoy().slice(0,4);if(S.cfg.reg==='ns')al.push(['','Confirma si estás en el RST','De eso depende lo que declaras. Cámbialo en Ajustes','Ajustes','ajustes']);
+ for(let Y=y-1;Y<=y;Y++){const k=mes('A'+Y),l=limAnual(Y),fin=ejer(String(Y))[11]<perDe(hoy()),d=diasA(l);
+  if(fin&&!k.sir1&&d>=0&&d<=92)al.push([d<=10?'r':'',nomAnual(Y)+' de '+Y+': vence el '+fDMY(l),'Revisa el resumen del año',nomAnual(Y),'reportes']);
+  if(fin&&regDe(Y)!=='ord'){const r=calcRST(String(Y));if(r.pagar)r.cuotas.forEach((c,i)=>{const q=diasA(c.f);if(!c.hecho&&q<=30)al.push([q<=5?'r':'','Cuota '+(i+1)+' del RST: '+money(c.m),q<0?'Venció el '+fDMY(c.f):'Vence el '+fDMY(c.f),nomAnual(Y),'reportes'])})}}
+ return al}
+function vInicioRST(P){
+ const Y=P.slice(0,4),r=calcRST(Y),i=r.g==='rsti',h=new Date().getHours(),sal=h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches',al=[];
+ if(!rncOk())al.push(['r','Completa tus datos','Falta tu cédula o RNC','Ajustes','ajustes']);al.push(...alAnual());
+ const ec=S.compras.filter(c=>perDe(c.fecha)===P&&valCompra(c).E.length).length,ev=S.ventas.filter(v=>perDe(v.fecha)===P&&valVenta(v).E.length).length;
+ if(ec)al.push(['r',ec+(ec===1?' factura recibida con errores':' facturas recibidas con errores'),'Corrígelas','Recibidas','compras']);if(ev)al.push(['r',ev+(ev===1?' factura emitida con errores':' facturas emitidas con errores'),'Corrígelas','Emitidas','ventas']);
+ const xc=S.ventas.filter(v=>ncfInfo(v.ncf).base!=='04'&&totV(v)-cobradoV(v)>.009);if(xc.length)al.push(['g',xc.length+(xc.length===1?' factura por cobrar':' facturas por cobrar'),money(xc.reduce((a,v)=>a+totV(v)-cobradoV(v),0))+' pendiente en total','Emitidas','ventas']);
+ S.secuencias.forEach(q=>{const e=estadoSeq(q);if(e.nivel!=='ok')al.push([e.nivel==='r'?'r':'','Secuencia '+q.tipo+': '+e.txt.toLowerCase(),'Solicita una nueva en la Oficina Virtual','Ajustes','ajustes'])});
+ const rp=recPendientes();if(rp.length)al.push(['',rp.length+(rp.length===1?' pago recurrente por confirmar':' pagos recurrentes por confirmar'),rp.map(x=>x.r.nombre).join(', '),'Recurrentes','recurrentes']);
+ const vm=r2(S.ventas.filter(v=>perDe(v.fecha)===P).reduce((a,v)=>a+sgV(v)*num(v.monto),0)),cm=r2(S.compras.filter(c=>perDe(c.fecha)===P).reduce((a,c)=>a+sgV(c)*totC(c),0)),ret=calcIT1(P).isrRetHecho;
+ const fe=[{f:limAnual(Y),t:nomAnual(Y)+' · declaración de '+Y,s:'Una sola declaración al año'},...r.cuotas.map((c,j)=>({f:c.f,t:'Cuota '+(j+1),s:r.pagar?'Estimada: '+money(c.m):'Según lo que resulte a pagar'}))];
+ return `<section class="card hero"><div class="t"><span class="chip" style="align-self:flex-start">${regTxt(Y)}</span><h1>${S.cfg.nombre?`${sal}, <span class="acc">${esc(S.cfg.nombre)}</span>`:sal}</h1><p>No envías reportes cada mes. Registra tus ${i?'ventas':'compras'} y la app va armando tu ${nomAnual(Y)}.</p><div class="bs" style="padding-top:4px">${perSel()}<button class="btn ${i?'gh':''}" data-act="nueva-compra">${ABAJO}Factura recibida</button><button class="btn ${i?'':'gh'}" data-act="nueva-venta">${ARRIBA}Factura emitida</button></div></div>
+ <div class="res"><span class="lbl">Impuesto de ${Y}, hasta ahora</span><strong class="num">${money(r.pagar)}</strong><span class="sm muted">${nomAnual(Y)}, vence el ${fDMY(limAnual(Y))}</span><div class="cif"><div><b class="num">${money(i?r.ing:r.comp)}</b><span>${i?'Ingresos':'Compras que cuentan'} del año</span></div><div><b class="num">${money(r.cred)}</b><span>Retenciones y pagos</span></div><div><b class="num">${money(vm)}</b><span>Ventas de ${perTxt(P)}</span></div><div><b class="num">${money(cm)}</b><span>Compras de ${perTxt(P)}</span></div></div></div></section>
+ <div class="grid" style="margin-top:18px;align-items:start"><section class="card"><h2>Fechas de ${nomAnual(Y)} ${Y}</h2>${!listo()?cargando:fe.map(x=>`<div class="venc"><span class="d"><b>${+x.f.slice(8)}</b><small>${MESES[+x.f.slice(5,7)-1].slice(0,3)}</small></span><span class="t"><b>${x.t}</b><span>${x.s}</span></span><span class="e"><span class="sm muted num">${x.f.slice(0,4)}</span></span></div>`).join('')}${ret?`<p class="sm muted" style="margin:10px 0 0">Retuviste ${money(ret)} de ISR en ${perTxt(P)}. Consulta en la DGII si debes declararlo en el IR-17, a más tardar el día 10.</p>`:''}</section>
+ <section class="card"><h2>Requiere atención</h2>${!listo()?cargando:al.length?al.map(([c,t,s,sec,v])=>`<button class="alerta" data-ir="${v}"><span class="dot ${c}"></span><span class="t"><b>${esc(t)}</b><span>${esc(s)}</span></span><i>${sec} ›</i></button>`).join(''):'<p class="muted" style="margin:0">Todo en orden.</p>'}</section></div>${listo()?vGastosMes(P):''}`;
+}
 /* ---------- IR-1: resumen anual de persona física ---------- */
-/* escala vigente sin cambios para los ejercicios 2018 a 2026 (Art. 296); la de 2027 es distinta y no está incluida */
-function isrPF(x){return x<=416220?0:x<=624329?r2((x-416220)*.15):x<=867123?r2(31216+(x-624329)*.2):r2(79776+(x-867123)*.25)}
 const anoDe=f=>String(f||'').slice(0,4);
 function calcIR1(Y){
  const m=mes('A'+Y),n=k=>num(m[k]),b=o=>ncfInfo(o.ncf).base,sum=(l,f)=>r2(l.reduce((a,x)=>a+f(x),0));
- const vs=S.ventas.filter(v=>anoDe(v.fecha)===Y),pos=vs.filter(v=>b(v)!=='04'),loc=pos.filter(v=>b(v)!=='16'),tg=(...t)=>sum(loc.filter(v=>t.includes(+v.ting||1)),v=>num(v.monto));
- const IT=MESES.map((_,i)=>{const P=Y+pad(i+1),op=mes(P).opIT1,hay=op!==undefined&&op!=='',reg=sum(vs.filter(v=>perDe(v.fecha)===P),v=>sgV(v)*num(v.monto));return{P,hay,op:num(op),reg,d:hay?r2(num(op)-reg):0}}),extra=r2(IT.reduce((a,x)=>a+(x.d>1?x.d:0),0));
+ const ej=ejer(Y),def=v=>esPF()&&+v.ting===4&&num(v.isrRet)>0&&(v.fechaRet||'')>='2026-07-01';
+ const vs=S.ventas.filter(v=>enEj(v.fecha,Y)),pos=vs.filter(v=>b(v)!=='04'),loc=pos.filter(v=>b(v)!=='16'&&!def(v)),tg=(...t)=>sum(loc.filter(v=>t.includes(+v.ting||1)),v=>num(v.monto));
+ const IT=ej.map(P=>{const op=mes(P).opIT1,hay=op!==undefined&&op!=='',reg=sum(vs.filter(v=>perDe(v.fecha)===P),v=>sgV(v)*num(v.monto));return{P,hay,op:num(op),reg,d:hay?r2(num(op)-reg):0}}),extra=r2(IT.reduce((a,x)=>a+(x.d>1?x.d:0),0));
  const ING=[[S.cfg.act==='bienes'?'1':'3 o 4',S.cfg.act==='bienes'?'Ventas de bienes locales':'Servicios (3) u honorarios profesionales (4)',tg(1)],[S.cfg.act==='bienes'?'1':'3 o 4','Ventas sin detalle, según tus IT-1',extra],['2','Exportaciones',sum(pos.filter(v=>b(v)==='16'),v=>num(v.monto))],['5','Alquileres',tg(4)],['6','Otros ingresos',tg(3,6)],['10 u 11','Intereses y otros ingresos financieros',tg(2)],['12','Ventas de bienes de capital',tg(5)],['7','Devoluciones (notas de crédito)',-sum(vs.filter(v=>b(v)==='04'),v=>num(v.monto))]];
  const ing=r2(ING.reduce((a,x)=>a+x[2],0)+n('ySal'));
- const cs=S.compras.filter(c=>anoDe(c.fecha)===Y),sg=c=>b(c)==='04'?-1:1,ok=cs.filter(c=>b(c)!=='02'&&+c.tbs!==10),val=c=>sg(c)*(totC(c)+num(c.isc)+num(c.otros)+num(c.propina)),tb=(...t)=>sum(ok.filter(c=>t.includes(+c.tbs)),val);
+ const cs=S.compras.filter(c=>enEj(c.fecha,Y)),sg=c=>b(c)==='04'?-1:1,ok=cs.filter(c=>b(c)!=='02'&&+c.tbs!==10),val=c=>sg(c)*(totC(c)+num(c.isc)+num(c.otros)+num(c.propina)),tb=(...t)=>sum(ok.filter(c=>t.includes(+c.tbs)),val);
  const GAS=[['16 y 17','Compras para el costo de venta',tb(9)],['18','ITBIS llevado al costo',sum(ok,c=>sg(c)*num(c.itbisCosto))],['21 a 26','Gastos de personal',tb(1)],['28 a 35','Trabajos, suministros y servicios',tb(2)],['37','Arrendamientos',tb(3)],['41 a 43','Reparación y mantenimiento de activos',tb(4)],['46 a 50','Gastos de representación',tb(5)],['52','Seguros',tb(11)],['53 y 54','Otras deducciones admitidas',tb(6)],['56 a 62','Gastos financieros',tb(7)],['64 y 65','Gastos extraordinarios',tb(8)]];
  const gas=r2(GAS.reduce((a,x)=>a+x[2],0)+n('yInvI')-n('yInvF')+n('yNom')+n('yDep'));
- const ben=r2(ing-gas),antes=r2(ben+n('yNoAd')-n('yExen')),topeEd=r2(Math.max(0,Math.min(antes*.1,104055))),edu=Math.min(n('yEdu'),topeEd),neta=r2(antes-edu);
- const hayEsc=+Y>=2018&&+Y<=2026,imp=hayEsc?isrPF(Math.max(0,neta)):0;
- const ret=sum(S.ventas.filter(v=>anoDe(v.fechaRet)===Y),v=>num(v.isrRet)),antAuto=sum(S.gastos.filter(g=>g.cat==='impuestos'&&g.imp==='Anticipo ISR'&&anoDe(g.impPer)===Y),montoG),ant=m.yAnt===undefined||m.yAnt===''?antAuto:n('yAnt');
+ const ben=r2(ing-gas),antes=r2(ben+n('yNoAd')-n('yExen')),topeEd=r2(Math.max(0,Math.min(antes*.1,topeEdu(Y)))),edu=Math.min(n('yEdu'),topeEd),neta=r2(antes-edu);
+ const hayEsc=hayEscala(Y),imp=hayEsc?isrPF(Math.max(0,neta),Y):0;
+ const ret=sum(S.ventas.filter(v=>enEj(v.fechaRet,Y)&&!def(v)),v=>num(v.isrRet)),antAuto=sum(S.gastos.filter(g=>g.cat==='impuestos'&&g.imp==='Anticipo ISR'&&enPer(g.impPer,Y)),montoG),ant=m.yAnt===undefined||m.yAnt===''?antAuto:n('yAnt');
  const dif=r2(imp-ant-ret-n('yRet')-n('ySaf'));
  return{IT,m,ING,GAS,ing,gas,ben,antes,topeEd,edu,neta,hayEsc,imp,ret,antAuto,ant,pagar:Math.max(0,dif),favor:Math.max(0,-dif),nV:vs.length,nC:cs.length,ok,vs,
-  fCons:sum(cs.filter(c=>b(c)==='02'),val),fAct:sum(cs.filter(c=>+c.tbs===10),val),fSin:sum(S.gastos.filter(g=>anoDe(g.fecha)===Y&&g.cat!=='impuestos'),montoG),
-  errs:cs.filter(c=>valCompra(c).E.length).length+vs.filter(v=>valVenta(v).E.length).length,alq:tg(4)>0,
-  vacios:MESES.filter((_,i)=>Y+pad(i+1)<=perDe(hoy())&&!vs.concat(cs).some(x=>perDe(x.fecha)===Y+pad(i+1))&&!IT[i].hay&&!mes(Y+pad(i+1)).imp606&&!mes(Y+pad(i+1)).imp607)};
+  fCons:sum(cs.filter(c=>b(c)==='02'),val),fAct:sum(cs.filter(c=>+c.tbs===10),val),fSin:sum(S.gastos.filter(g=>enEj(g.fecha,Y)&&g.cat!=='impuestos'),montoG),
+  errs:cs.filter(c=>valCompra(c).E.length).length+vs.filter(v=>valVenta(v).E.length).length,alqDef:sum(pos.filter(def),v=>num(v.monto)),
+  vacios:ej.filter((P,i)=>P<=perDe(hoy())&&!vs.concat(cs).some(x=>perDe(x.fecha)===P)&&!IT[i].hay&&!mes(P).imp606&&!mes(P).imp607).map(P=>MESES[+P.slice(4)-1])};
 }
 function vIR1(){
  const Y=S.per.slice(0,4),r=calcIR1(Y),m=r.m,lim=(+Y+1)+'-03-31',viejo=(+Y+4)+'-03-31'<hoy();
@@ -667,7 +841,8 @@ function vIR1(){
  if(r.fAct)av.push('Compraste '+money(r.fAct)+' en activos. No se restan completos: escribe la depreciación del año.');
  if(r.fSin)av.push('Dejé fuera '+money(r.fSin)+' en pagos sin NCF: no son deducibles sin comprobante.');
  if(num(m.yEdu)>r.topeEd)av.push('Los gastos educativos pasan del tope. Usé '+money(r.edu)+'.');
- if(r.alq&&+Y>=2026)av.push('Desde julio de 2026 la retención sobre alquileres es pago definitivo: consulta cómo declararlos antes de usar este cálculo.');
+ if(r.alqDef)av.push('No sumé '+money(r.alqDef)+' de alquileres: desde julio de 2026 la retención que te hicieron es el pago definitivo.');
+ if(+Y===2027)av.push('La escala de 2027 es la de la Ley 30-26. Confirma que la DGII no la haya ajustado.');
  if(!r.gas&&r.ing)av.push('No hay gastos. Sin contabilidad organizada, la Oficina Virtual maneja la exención en su propia casilla: usa el impuesto que ella calcule.');
  if(!r.hayEsc)av.push('La escala de '+Y+' no está incluida: aquí no se calcula el impuesto.');
  const res=`<section class="card it-top"><div class="it-tot"><div><span class="lbl">${!r.hayEsc?'Renta neta imponible':r.favor?'Saldo a favor estimado':'Diferencia a pagar estimada'}</span><div class="big num">${money(!r.hayEsc?r.neta:r.favor||r.pagar)}</div><p class="sm muted" style="margin:6px 0 0">Ejercicio ${Y}. Vence el ${fDMY(lim)}. Sin recargos ni intereses.</p></div><div class="it-desg"><div><span>Ingresos</span><b class="num">${money(r.ing)}</b></div><div><span>Costos y gastos</span><b class="num">${money(r.gas)}</b></div><div><span>Impuesto liquidado</span><b class="num">${r.hayEsc?money(r.imp):'—'}</b></div></div></div>
@@ -689,11 +864,11 @@ function vIR1(){
 function vTraer(Y,r){
  const f=(p,k,n)=>{const m=mes(p);return n?`${n} ${n===1?'factura':'facturas'}`:m[k]?'En cero':'<span class="muted">—</span>'};
  const cu=(l,P)=>l.filter(x=>perDe(x.fecha)===P).length,x=S.traido;
- return `<section class="card"><h2>¿Ya enviaste tus 606 y 607 sin la app?</h2><p style="margin:0 0 14px">Sube aquí los mismos archivos TXT que enviaste a la DGII, todos juntos. La app saca las facturas de ahí y llena el IR-1. Lo que ya esté registrado no se repite.</p>
+ return `<section class="card"><h2>¿Ya enviaste tus 606 y 607 sin la app?</h2><p style="margin:0 0 14px">Sube aquí los mismos archivos TXT que enviaste a la DGII, todos juntos. La app saca las facturas de ahí y llena tu declaración anual. Lo que ya esté registrado no se repite.</p>
  <div class="bs"><button class="btn" data-act="traer">${ARRIBA}Subir archivos</button><span class="sm muted">TXT del 606 y del 607. También XML de tus e-CF de venta.</span></div>
  ${x?`<div role="status" style="margin-top:14px"><p style="margin:0"><b>${esc(x.ok)}</b></p>${x.mal.length?`<ul class="errs" style="margin-top:8px">${x.mal.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div>`:''}
  <h3 style="font-size:16px;margin:22px 0 4px">Lo que hay de ${Y}</h3><p class="sm muted" style="margin:0 0 8px">En la última columna copia la <b>casilla 1</b> de cada IT-1 que enviaste. Completa las ventas que no salen en el 607, como los e-CF y las facturas de consumo menores de RD$250,000. Si no la llenas, cuentan solo las facturas.</p>
- <div class="tw"><table class="stack rx"><thead><tr><th>Mes</th><th>606</th><th>607</th><th class="r">Ventas</th><th class="r">Casilla 1</th></tr></thead><tbody>${r.IT.map((i,n)=>`<tr><td>${MESES[n][0].toUpperCase()+MESES[n].slice(1)}</td><td>${f(i.P,'imp606',cu(S.compras,i.P))}</td><td>${f(i.P,'imp607',cu(S.ventas,i.P))}</td><td class="r num">${money(i.reg)}</td><td class="r"><input id="op-${i.P}" data-op="${i.P}" inputmode="decimal" placeholder="Opcional" value="${i.hay?m2(i.op):''}" aria-label="Casilla 1 del IT-1 de ${MESES[n]}"></td></tr>`).join('')}</tbody></table></div></section>`;
+ <div class="tw"><table class="stack rx"><thead><tr><th>Mes</th><th>606</th><th>607</th><th class="r">Ventas</th><th class="r">Casilla 1</th></tr></thead><tbody>${r.IT.map(i=>`<tr><td>${MESES[+i.P.slice(4)-1][0].toUpperCase()+MESES[+i.P.slice(4)-1].slice(1)+(cierreM()===12?'':' '+i.P.slice(0,4))}</td><td>${f(i.P,'imp606',cu(S.compras,i.P))}</td><td>${f(i.P,'imp607',cu(S.ventas,i.P))}</td><td class="r num">${money(i.reg)}</td><td class="r"><input id="op-${i.P}" data-op="${i.P}" inputmode="decimal" placeholder="Opcional" value="${i.hay?m2(i.op):''}" aria-label="Casilla 1 del IT-1 de ${perTxt(i.P)}"></td></tr>`).join('')}</tbody></table></div></section>`;
 }
 const fTXT=x=>/^\d{8}$/.test(x)&&+x.slice(4,6)>=1&&+x.slice(4,6)<=12&&+x.slice(6)>=1&&+x.slice(6)<=31?x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6):'';
 function leerTXT(t){
@@ -747,7 +922,8 @@ async function traerArchivos(files){
  }catch(e){S.traido={ok:'Se cortó antes de terminar. Súbelos otra vez: lo que ya entró no se repite.',mal};render()}
 }
 function csvIR1(Y){
- const r=calcIR1(Y),f=n=>m2(n),R=[['Resumen IR-1',Y],['Contribuyente',S.cfg.razon||'',fmtRNC(S.cfg.rnc)],[],['Ingresos'],...r.ING.filter(x=>x[2]).map(x=>[x[1],f(x[2])]),['Salarios y otros no facturados',f(num(r.m.ySal))],['Total de ingresos',f(r.ing)],[],['Costos y gastos'],...r.GAS.filter(x=>x[2]).map(x=>[x[1],f(x[2])]),['Inventario inicial',f(num(r.m.yInvI))],['Inventario final',f(-num(r.m.yInvF))],['Nómina, TSS y otros',f(num(r.m.yNom))],['Depreciación',f(num(r.m.yDep))],['Total de costos y gastos',f(r.gas)],[],['Beneficio o pérdida',f(r.ben)],['Gastos no admitidos',f(num(r.m.yNoAd))],['Ingresos exentos',f(-num(r.m.yExen))],['Gastos educativos',f(-r.edu)],['Renta neta imponible',f(r.neta)],['Impuesto liquidado',r.hayEsc?f(r.imp):''],['Retenciones',f(r.ret+num(r.m.yRet))],['Anticipos',f(r.ant)],['Saldo a favor anterior',f(num(r.m.ySaf))],...(r.hayEsc?[['Diferencia a pagar',f(r.pagar)],['Saldo a favor',f(r.favor)]]:[]),[],['Facturas emitidas'],['Fecha','Cliente','RNC/Cédula','NCF','Monto','ITBIS','ISR retenido','Fecha retención']];
+ if(regDe(Y)!=='ord')return csvRST(Y);
+ const em=!esPF(),r=em?calcIR2(Y):calcIR1(Y),f=n=>m2(n),R=[['Resumen '+nomAnual(Y),Y],['Contribuyente',S.cfg.razon||'',fmtRNC(S.cfg.rnc)],[],['Ingresos'],...r.ING.filter(x=>x[2]).map(x=>[x[1],f(x[2])]),[em?'Otros ingresos no facturados':'Salarios y otros no facturados',f(num(r.m.ySal))],['Total de ingresos',f(r.ing)],[],['Costos y gastos'],...r.GAS.filter(x=>x[2]).map(x=>[x[1],f(x[2])]),['Inventario inicial',f(num(r.m.yInvI))],['Inventario final',f(-num(r.m.yInvF))],['Nómina, TSS y otros',f(num(r.m.yNom))],['Depreciación',f(num(r.m.yDep))],['Total de costos y gastos',f(r.gas)],[],['Beneficio o pérdida',f(r.ben)],[em?'Ajustes positivos':'Gastos no admitidos',f(num(r.m.yNoAd))],[em?'Ajustes negativos':'Ingresos exentos',f(-num(r.m.yExen))],em?['Pérdidas compensadas',f(-r.per)]:['Gastos educativos',f(-r.edu)],['Renta neta imponible',f(r.neta)],['Impuesto liquidado',em||r.hayEsc?f(r.imp):''],['Retenciones',f(r.ret+num(r.m.yRet))],['Anticipos',f(r.ant)],['Saldo a favor anterior',f(num(r.m.ySaf))],...(em?[['Impuesto sobre activos a pagar',f(r.difAct)]]:[]),...(em||r.hayEsc?[['Diferencia a pagar',f(r.pagar)],['Saldo a favor',f(r.favor)]]:[]),[],['Facturas emitidas'],['Fecha','Cliente','RNC/Cédula','NCF','Monto','ITBIS','ISR retenido','Fecha retención']];
  const o=l=>l.slice().sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
  o(r.vs).forEach(v=>R.push([fDMY(v.fecha),v.nombre,+v.tid===3?v.rnc:fmtRNC(v.rnc),ncfL(v.ncf),f(sgV(v)*num(v.monto)),f(sgV(v)*num(v.itbis)),f(num(v.isrRet)),fDMY(v.fechaRet)]));
  R.push([],['Facturas recibidas que cuentan como gasto'],['Fecha','Suplidor','RNC/Cédula','NCF','Tipo de gasto','Monto sin ITBIS','ITBIS al costo']);
@@ -774,13 +950,16 @@ function vRect(P){
  <p class="sm muted" style="margin:10px 0 0">Revisa el saldo a favor anterior (casilla 29): si no registraste los meses de antes, escríbelo a mano. Si cambia la casilla 34, también cambia el IT-1 del mes siguiente. Rectifica del mes más viejo al más nuevo.</p></section>`;
 }
 function vReportes(){
- if(S.tabR==='ir1'&&!esPF())S.tabR='606';
- const P=S.per,t=S.tabR,m=mes(P);
- const tabs=`<div class="tabs" role="tablist">${[['606','Formato 606'],['607','Formato 607'],['it1','Guía del IT-1'],...(esPF()?[['ir1','IR-1 anual']]:[])].map(([k,l])=>`<button class="${t===k?'on':''}" data-act="tab-r" data-t="${k}">${l}</button>`).join('')}</div>`;
- if(t==='ir1'){const Y=P.slice(0,4),fx=d=>`<button data-act="per" data-d="${d*12}" aria-label="Año ${d<0?'anterior':'siguiente'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d<0?'M15 6l-6 6 6 6':'M9 6l6 6-6 6'}"/></svg></button>`;
-  return `<div class="head"><div><h1>IR-1 de <span class="acc">${Y}</span></h1><p>Tu declaración anual como persona física, armada con las facturas del año.</p></div><div class="per">${fx(-1)}<b style="min-width:70px">${Y}</b>${fx(1)}</div></div>${tabs}${listo()?vIR1():cargando}`}
+ const P=S.per,m=mes(P),rst=esRST(),TB=rst?[]:[['606','Formato 606'],['607','Formato 607'],['it1','Guía del IT-1'],...(!esPF()||calcIT1(P).isrRetHecho?[['ir17','IR-17']]:[]),esPF()?['ir1','IR-1 anual']:['ir2','IR-2 anual']];
+ if(!rst&&!TB.some(x=>x[0]===S.tabR))S.tabR=/^ir[12]$/.test(S.tabR)?(esPF()?'ir1':'ir2'):'606';
+ if(rst)S.tabR=esPF()?'ir1':'ir2';
+ const t=rst?'rst':S.tabR;
+ const tabs=`<div class="tabs" role="tablist">${TB.map(([k,l])=>`<button class="${t===k?'on':''}" data-act="tab-r" data-t="${k}">${l}</button>`).join('')}</div>`;
+ if(t==='ir1'||t==='ir2'||rst){const Y=P.slice(0,4),fx=d=>`<button data-act="per" data-d="${d*12}" aria-label="Año ${d<0?'anterior':'siguiente'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d<0?'M15 6l-6 6 6 6':'M9 6l6 6-6 6'}"/></svg></button>`;
+  return `<div class="head"><div><h1>${nomAnual(Y)} de <span class="acc">${Y}</span></h1><p>${rst?'Tu única declaración del año en el RST.':esPF()?'Tu declaración anual como persona física, armada con las facturas del año.':'El resumen anual de tu empresa, armado con las facturas del ejercicio.'}</p></div><div class="per">${fx(-1)}<b style="min-width:70px">${Y}</b>${fx(1)}</div></div>${rst?'':tabs}${listo()?(rst?vRST(Y):esPF()?vIR1():vIR2()):cargando}`}
  let cuerpo='';
  if(!listo())cuerpo=cargando;
+ else if(t==='ir17')cuerpo=vIR17(P);
  else if(t==='606'){
   const f=filas606(P),be=bloqueErrores(f.map(x=>x.c),'c'),tx=txt606(P),re=f.filter(x=>x.re).length;
   cuerpo=`<section class="card"><h2>606 de ${perTxt(P)}<span class="sp"></span>${m.s606?`<span class="chip c-o">Enviado ${fEnv(m.s606)}</span>`:''}</h2>
@@ -802,7 +981,7 @@ function vReportes(){
  }else{
   cuerpo=vIT1(P);
  }
- return `<div class="head"><div><h1>Reportes de <span class="acc">${perTxt(P)}</span></h1><p>Los archivos y las cifras salen de las facturas que registraste.</p></div>${perSel()}</div>${tabs}${listo()?vRect(P):''}${cuerpo}`;
+ return `<div class="head"><div><h1>Reportes de <span class="acc">${perTxt(P)}</span></h1><p>Los archivos y las cifras salen de las facturas que registraste.</p></div>${perSel()}</div>${tabs}${listo()&&t!=='ir17'?vRect(P):''}${cuerpo}`;
 }
 
 /* ---------- vista: contactos ---------- */
@@ -818,12 +997,12 @@ function vContactos(){
 function vAjustes(){
  const c=S.cfg;
  return `<div class="head"><div><h1>Ajustes</h1><p>Los datos que van en los archivos de la DGII.</p></div></div>
- <form class="card" id="f-cfg" style="max-width:720px"><div class="campos" style="margin-top:0"><div class="campo"><label for="c-razon">Nombre completo o razón social</label><input id="c-razon" value="${esc(c.razon)}"></div><div class="campo"><label for="c-rnc">Cédula o RNC</label><input id="c-rnc" inputmode="numeric" value="${esc(fmtRNC(c.rnc))}"><span class="h">Va en el encabezado del 606 y del 607.</span></div><div class="campo"><label for="c-nom">Tu nombre (saludo)</label><input id="c-nom" value="${esc(c.nombre)}"></div><div class="campo"><label for="c-tipo">Declaras como</label><select id="c-tipo"><option value="fisica" ${c.tipo!=='empresa'?'selected':''}>Persona física</option><option value="empresa" ${c.tipo==='empresa'?'selected':''}>Empresa (SRL u otra)</option></select></div><div class="campo"><label for="c-act">Actividad principal</label><select id="c-act"><option value="servicios" ${c.act!=='bienes'?'selected':''}>Prestación de servicios</option><option value="bienes" ${c.act==='bienes'?'selected':''}>Venta de bienes</option></select><span class="h">Decide la casilla del ITBIS deducible: 51 o 50 del Anexo A.</span></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s1">Socio o dueño 1</label><input id="c-s1" value="${esc(c.socio1)}"></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s2">Socio 2 (opcional)</label><input id="c-s2" value="${esc(c.socio2)}"></div><p class="sm muted campo full soc" ${esPF()?'hidden':''} style="margin:0">Los socios salen en «Pagado por», para llevar lo que la empresa le debe a cada uno.</p></div><div class="acciones"><button class="btn" type="submit">Guardar</button></div></form>
+ <form class="card" id="f-cfg" style="max-width:720px"><div class="campos" style="margin-top:0"><div class="campo"><label for="c-razon">Nombre completo o razón social</label><input id="c-razon" value="${esc(c.razon)}"></div><div class="campo"><label for="c-rnc">Cédula o RNC</label><input id="c-rnc" inputmode="numeric" value="${esc(fmtRNC(c.rnc))}"><span class="h">Va en el encabezado del 606 y del 607.</span></div><div class="campo"><label for="c-nom">Tu nombre (saludo)</label><input id="c-nom" value="${esc(c.nombre)}"></div>${camposPerfil('c',c)}<div class="campo soc"><label for="c-antic">Anticipo de ISR por mes</label><div class="monto"><span>RD$</span><input id="c-antic" inputmode="decimal" placeholder="0.00" value="${num(c.anticipo)?m2(c.anticipo):''}"></div><span class="h">Solo si la DGII te fijó cuotas mensuales. Te lo recuerdo el día 15.</span></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s1">Socio o dueño 1</label><input id="c-s1" value="${esc(c.socio1)}"></div><div class="campo soc" ${esPF()?'hidden':''}><label for="c-s2">Socio 2 (opcional)</label><input id="c-s2" value="${esc(c.socio2)}"></div><p class="sm muted campo full soc" ${esPF()?'hidden':''} style="margin:0">Los socios salen en «Pagado por», para llevar lo que la empresa le debe a cada uno.</p></div><div class="acciones"><button class="btn" type="submit">Guardar</button></div></form>
  ${listo()?vSecuencias():''}
  <section class="card" style="max-width:720px"><h2>Tu cuenta</h2><p style="margin:0"><b>${esc(usuario?.email||'')}</b></p><div style="margin-top:14px" class="bs"><button class="btn gh" data-act="cuenta-clave">Cambiar contraseña</button><button class="btn del" data-act="cuenta-borrar">Eliminar cuenta</button></div><p class="sm muted" style="margin:14px 0 0"><a href="privacidad.html" style="color:inherit">Privacidad</a> · <a href="terminos.html" style="color:inherit">Términos</a></p></section>
  <section class="card" style="max-width:720px" id="inst" hidden><h2>Instalar la app</h2><p class="muted" style="margin:0 0 14px">Instálala para abrirla en su propia ventana, con su ícono.</p><button class="btn" data-act="instalar">Instalar como app</button></section>
  <section class="card" style="max-width:720px"><h2>Respaldo</h2><p class="muted" style="margin:0 0 14px">Descarga en un archivo todas tus facturas, sus PDF, contactos, envíos y ajustes.</p><div class="bs"><button class="btn gh" data-act="respaldo">${BAJAR}Descargar respaldo</button><button class="btn gh" data-act="restaurar">Restaurar desde respaldo</button></div></section>
- <section class="card" style="max-width:720px"><h2>Fuentes</h2><p class="sm muted" style="margin:0">Instructivos de la DGII: Formato 606 (julio 2025), Formato 607 (septiembre 2020) e IT-1 (enero 2023), e IR-1 (2018). Exclusión del 607 para facturación 100 % electrónica: infografía «Beneficios de la Facturación Electrónica» de la DGII.</p></section>`;
+ <section class="card" style="max-width:720px"><h2>Fuentes</h2><p class="sm muted" style="margin:0">Instructivos de la DGII: Formato 606 (julio 2025), Formato 607 (septiembre 2020) IT-1 (enero 2023) e IR-1 (2018). RST: Reglamento 265-19, Norma 07-14 e instructivos RS1, RS2 y RS3. Ley 30-26 para la escala de 2027 y las retenciones desde julio de 2026. Exclusión del 607 para facturación 100 % electrónica: infografía «Beneficios de la Facturación Electrónica» de la DGII.</p></section>`;
 }
 
 /* ---------- formularios ---------- */
@@ -851,7 +1030,7 @@ function abrirResumen(t,id){
  const fp=esC?FP6[+o.fp]||'':(o.split&&Object.values(o.split).some(x=>num(x))?'Varias formas':(FP7.find(([k])=>k===(o.fp||'cr'))||[])[1]);
  $('#dlg').innerHTML=`<div class="modal resm" role="dialog" aria-modal="true" aria-labelledby="t-res"><article class="sheet carta">
  <div class="shh"><div><span class="lbl">${esC?'Factura recibida':'Factura emitida'}${nc?' · nota de crédito':''}</span><h2 id="t-res">${esc(o.nombre||'Sin nombre')}</h2><p class="muted sm num" style="margin:2px 0 0">${+o.tid===3?'Pasaporte '+esc(o.rnc):o.rnc?(tipoIdDe(o.rnc)===2?'Cédula ':'RNC ')+esc(fmtRNC(o.rnc)):'Sin RNC'}</p></div><button type="button" class="x" data-act="res-cerrar" aria-label="Cerrar">${EQUIS}</button></div>
- <div class="rgrid">${dato('NCF','<span class="ncf">'+esc(ncfL(o.ncf)||'—')+'</span>')}${dato('Tipo',esc(i.ok?NCFT[i.base]+(i.e?' · electrónico':' · papel'):'NCF no válido'))}${dato('Fecha',fDMY(o.fecha))}${esC?dato('Fecha de pago',o.fechaPago?fDMY(o.fechaPago):'Pendiente'):dato('Tipo de ingreso',esc(TING[+o.ting||1]))}${esC?dato('Tipo de gasto',esc(TBS[+o.tbs]||'—')):''}${dato('Forma de pago',esc(fp||'—'))}${ncfL(o.ncfMod)?dato('Modifica a','<span class="ncf">'+esc(ncfL(o.ncfMod))+'</span>'):''}${dato('Va en',esc((esC?'606':'IT-1')+' de '+perTxt(perDe(o.fecha))))}</div>
+ <div class="rgrid">${dato('NCF','<span class="ncf">'+esc(ncfL(o.ncf)||'—')+'</span>')}${dato('Tipo',esc(i.ok?NCFT[i.base]+(i.e?' · electrónico':' · papel'):'NCF no válido'))}${dato('Fecha',fDMY(o.fecha))}${esC?dato('Fecha de pago',o.fechaPago?fDMY(o.fechaPago):'Pendiente'):dato('Tipo de ingreso',esc(TING[+o.ting||1]))}${esC?dato('Tipo de gasto',esc(TBS[+o.tbs]||'—')):''}${dato('Forma de pago',esc(fp||'—'))}${ncfL(o.ncfMod)?dato('Modifica a','<span class="ncf">'+esc(ncfL(o.ncfMod))+'</span>'):''}${dato('Va en',esc(regDe(anoDe(o.fecha))!=='ord'?nomAnual(anoDe(o.fecha))+' de '+anoDe(o.fecha):(esC?'606':'IT-1')+' de '+perTxt(perDe(o.fecha))))}</div>
  ${o.concepto?`<p class="rcon">${esc(o.concepto)}</p>`:''}${o.notas?`<div class="nota-box"><span class="nota-i">${NOTA}</span><div><b>Notas</b><p>${esc(o.notas)}</p></div></div>`:''}
  <div class="rbloque">${desg}<div class="rf rtot"><span>Total de la factura</span><b class="num">${nc?'−':''}${money(tot)}</b></div></div>
  ${ret?`<p class="lbl" style="margin:18px 0 6px">Retenciones y ajustes</p><div class="rbloque">${ret}</div>`:''}
@@ -884,7 +1063,7 @@ function mostrarExt(keys){let n=0;(keys||[]).forEach(k=>{if(EXT_ID[k]&&!F.ext.ha
 function abrirCompra(c,pre,extra){
  const v=c||{fecha:hoy(),fp:2,tbs:'',...(pre||{})},ed=!!c;
  F={tipo:'c',orig:c,adj:v.adj||null,itbisManual:ed||!!(pre&&pre.itbis),extra:extra||null,retAuto:!ed&&!!(pre&&pre.retExtOn)};
- $('#dlg').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-c" novalidate>
+ $('#dlg').innerHTML=ad`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-c" novalidate>
  <div class="shh"><div><h2 id="t-f">${ed?'Factura recibida':'Nuevo gasto'}</h2><p class="muted sm" style="margin:0">${ed?'Compra o gasto del negocio. Va en el 606.':'Con NCF va en el 606. Sin NCF queda solo para tu control.'}</p></div><button type="button" class="x" data-act="cerrar" aria-label="Cerrar">${EQUIS}</button></div>${ed?'':ftabs('c')}
  <div class="campos">
   <div class="campo full"><label for="f-nombre">Suplidor</label><input id="f-nombre" list="dl-s" value="${esc(v.nombre)}" placeholder="Nombre o empresa" autocomplete="off">${dlist('dl-s','suplidor')}</div>
@@ -901,6 +1080,7 @@ function abrirCompra(c,pre,extra){
   <div class="campo" id="c-rext"><label for="f-rext">Retención ISR pago al exterior</label><div class="monto"><span>RD$</span><input id="f-rext" inputmode="decimal" placeholder="0.00" value="${num(v.retExt)?m2(v.retExt):''}" autocomplete="off"></div><span class="h">No va en el 606: se declara en el IR-17 (día 10). <button type="button" class="sug" data-act="rext15">Calcular 15 %</button></span></div>
   <div class="campo full"><label for="f-con">Concepto (para ti, no va a la DGII)</label><input id="f-con" value="${esc(v.concepto)}" placeholder="Ej.: Materiales de oficina" autocomplete="off"></div>
   <div class="campo full nota-c"><label for="f-notas"><span class="nota-i">${NOTA}</span>Notas</label><textarea id="f-notas" rows="3" placeholder="Lo que quieras recordar: acuerdos, pendientes, a qué proyecto pertenece…">${esc(v.notas||'')}</textarea></div>
+  <div class="campo full aviso-ncf" id="c-retemp" hidden><span>Le pagas a una persona física: por servicios o alquiler, la empresa le retiene ISR y el ITBIS.</span><button type="button" class="btn gh mini" data-act="ret-emp">Calcular retenciones</button></div>
   <div class="campo full"><span class="l">Otros cargos y retenciones</span><div class="bs" id="ext-add"></div></div>
   ${EXC.map(([k,t,cuerpo])=>`<div class="ext" data-x="${k}" hidden><div class="ext-h"><b>${t}</b><button type="button" class="btn gh mini" data-act="ext-quitar" data-x="${k}">Quitar</button></div><div class="campos tres" style="margin-top:8px">${cuerpo(v)}</div></div>`).join('')}
   <div class="campo full"><span class="l">Factura</span><div id="adj-box">${adjHTML(F.adj)}</div></div>
@@ -918,17 +1098,17 @@ function vivoC(){
  const hn=$('#h-ncf');hn.textContent=c.ncf?(i.ok?ncfTxt(c.ncf):'B + 10 dígitos o E + 12 dígitos'):'';hn.className='h '+(c.ncf?(i.ok?'ok':'mal'):'');
  $('#c-mod').hidden=!['03','04'].includes(i.base)&&!c.ncfMod;
  if(!F.itbisManual){const v=ext?0:r2((c.serv+c.bienes)*.18);$('#f-itbis').value=v?m2(v):'';c.itbis=v}
- $('#c-rext').hidden=!ext;$('#c-reemb').hidden=!['s1','s2'].includes(c.pagadoPor);
+ $('#c-retemp').hidden=esPF()||esRST()||ext||t!==2||!c.serv;$('#c-rext').hidden=!ext;$('#c-reemb').hidden=!['s1','s2'].includes(c.pagadoPor);
  if(ext&&F.retAuto){const x=r2((c.serv+c.bienes)*.15);$('#f-rext').value=x?m2(x):'';c.retExt=x}
  $('#h-itbis').textContent=F.itbisManual?'':'Calculado al 18 %; puedes cambiarlo';
- $('#res').innerHTML=`<div><span>Total facturado</span><b class="num">${money(totC(c))}</b></div><div><span>ITBIS por adelantar</span><b class="num">${money(ext?c.itbis:adelC(c))}</b></div><div><span>Total de la factura</span><b class="num">${money(totC(c)+c.itbis+c.isc+c.otros+c.propina)}</b></div><div><span>Va en el 606 de</span><b>${c.fecha?perTxt(perDe(c.fecha)):'—'}</b></div>${ext&&num(c.retExt)?`<div><span>Retención al IR-17</span><b class="num">${money(c.retExt)}</b></div>`:''}`;
+ $('#res').innerHTML=ad`<div><span>Total facturado</span><b class="num">${money(totC(c))}</b></div><div><span>ITBIS por adelantar</span><b class="num">${money(ext?c.itbis:adelC(c))}</b></div><div><span>Total de la factura</span><b class="num">${money(totC(c)+c.itbis+c.isc+c.otros+c.propina)}</b></div><div><span>Va en el 606 de</span><b>${c.fecha?perTxt(perDe(c.fecha)):'—'}</b></div>${ext&&num(c.retExt)?`<div><span>Retención al IR-17</span><b class="num">${money(c.retExt)}</b></div>`:''}`;
  const r=valCompra(c);$('#v-errs').innerHTML=r.E.map(e=>`<li>${esc(e)}</li>`).join('')+r.W.map(w=>`<li class="w">${esc(w)}</li>`).join('');
 }
 function abrirVenta(v0,pre){
  const v=v0||{fecha:hoy(),ting:1,fp:'cr',...(pre||{})},ed=!!v0,sp=v.split||{};
  F={tipo:'v',orig:v0,adj:v.adj||null,itbisManual:ed||!!(pre&&pre.itbis),cobros:Array.isArray(v.cobros)?v.cobros.map(c=>({...c})):num(v.cobrado)?[{id:nuevoId(),fecha:'',monto:num(v.cobrado),nota:'Registrado antes'}]:[]};
  const sug=sigNCF();
- $('#dlg').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-v" novalidate>
+ $('#dlg').innerHTML=ad`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="t-f"><form class="sheet" id="f-v" novalidate>
  <div class="shh"><div><h2 id="t-f">${ed?'Factura emitida':'Nueva factura emitida'}</h2><p class="muted sm" style="margin:0">Venta del negocio. Va en el IT-1 y, si es NCF de papel, en el 607.</p></div><button type="button" class="x" data-act="cerrar" aria-label="Cerrar">${EQUIS}</button></div>
  <div class="campos">
   <div class="campo full"><label for="f-nombre">Cliente</label><input id="f-nombre" list="dl-k" value="${esc(v.nombre)}" placeholder="Nombre o empresa" autocomplete="off">${dlist('dl-k','cliente')}</div>
@@ -978,7 +1158,7 @@ function vivoV(){
  if(!F.itbisManual){const x=r2(v.monto*.18);$('#f-itbis').value=x?m2(x):'';v.itbis=x}
  $('#h-itbis').textContent=F.itbisManual?'':'Calculado al 18 %; puedes cambiarlo';
  const tot=totV(v),pend=r2(tot-cobradoV(v));
- $('#res').innerHTML=`<div><span>Total de la factura</span><b class="num">${money(tot)}</b></div><div><span>Por cobrar</span><b class="num">${money(pend)}</b></div><div><span>Mes del ITBIS</span><b>${v.fecha?perTxt(perDe(v.fecha)):'—'}</b></div><div><span>Comprobante</span><b>${i.ok?(i.e?'Electrónico':'Papel · va en el 607'):'—'}</b></div>`;
+ $('#res').innerHTML=ad`<div><span>Total de la factura</span><b class="num">${money(tot)}</b></div><div><span>Por cobrar</span><b class="num">${money(pend)}</b></div><div><span>Mes del ITBIS</span><b>${v.fecha?perTxt(perDe(v.fecha)):'—'}</b></div><div><span>Comprobante</span><b>${i.ok?(i.e?'Electrónico':'Papel · va en el 607'):'—'}</b></div>`;
  const r=valVenta(v);$('#v-errs').innerHTML=r.E.map(e=>`<li>${esc(e)}</li>`).join('')+r.W.map(w=>`<li class="w">${esc(w)}</li>`).join('');
 }
 function abrirContacto(k){
@@ -1062,11 +1242,11 @@ const VISTAS={inicio:vInicio,pendientes:vPendientes,compras:vCompras,ventas:vVen
 function render(){
  memoIT=new Map();
  const a=document.activeElement,aid=a&&a.id&&$('#vista').contains(a)?a.id:null,ss=aid&&a.selectionStart;
- $('#emp').textContent=S.cfg.razon||'606 · 607 · IT-1';
+ $('#emp').textContent=S.cfg.razon||'';{const a=$('.side a[data-v=reportes]'),x=esRST()?'Declaración '+nomAnual(S.per.slice(0,4)):'606 · 607 · IT-1',q=$('.side a[data-v=inicio]'),z=esRST()?'Inicio':'Cierre del mes';a.title=a.querySelector('span').textContent=x;q.title=q.querySelector('span').textContent=z}
  /* lo escrito en Ajustes y sin guardar se conserva al redibujar */
  const esc0=S.cfgSucio&&$('#f-cfg')?[...$('#f-cfg').querySelectorAll('input,select')].map(i=>[i.id,i.value]):[];
- $('#vista').innerHTML=(VISTAS[S.vista]||vInicio)();
- esc0.forEach(([i,v])=>{const c=document.getElementById(i);if(c)c.value=v});if(esc0.length)document.querySelectorAll('.soc').forEach(x=>x.hidden=$('#c-tipo').value!=='empresa');
+ $('#vista').innerHTML=adap((VISTAS[S.vista]||vInicio)());
+ esc0.forEach(([i,v])=>{const c=document.getElementById(i);if(c)c.value=v});if(S.vista==='ajustes')verPerfil('c');
  document.querySelectorAll('.side a[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===S.vista));
  if(usuario){const n=S.cfg.nombre||usuario.nombre||usuario.email;$('#cta-n').textContent=n;$('#cta-e').textContent=$('#cta-c').textContent=usuario.email;$('#cta-i').textContent=n.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}
  $('#cta').classList.toggle('on',S.vista==='ajustes');
@@ -1116,7 +1296,7 @@ document.addEventListener('click',async e=>{
  else if(act==='borrar-g'){const g=F.orig;if(await confirmar('¿Eliminar este pago?',(g.aQuien||catTxt(g.cat))+' · '+money(g.monto)+'. No se puede deshacer.','Eliminar')){await borrar('gastos',g.id);if(g.adj&&assets){try{await assets.delete(g.adj.id)}catch{}}toast('Pago eliminado')}else abrirGasto(g)}
  else if(act==='borrar-r'){const r=F.orig;if(await confirmar('¿Eliminar '+(r.nombre||'este pago recurrente')+'?','Los pagos ya registrados no se borran.','Eliminar')){await borrar('recurrentes',r.id);toast('Eliminado')}else abrirRec(r)}
  else if(act==='rext15'){const c=leerC(),x=r2((c.serv+c.bienes)*.15);$('#f-rext').value=x?m2(x):'';F.retAuto=false;vivoC()}
- else if(act==='pagar-imp'){const k=b.dataset.k,r=calcIT1(S.per);abrirGasto(null,{cat:'impuestos',imp:impDe(k),impPer:S.per,fecha:hoy(),aQuien:'DGII',monto:k==='sit1'?r.total:r.isrRetHecho,concepto:impDe(k)+' de '+perTxt(S.per)})}
+ else if(act==='pagar-imp'){const k=b.dataset.k,r=calcIT1(S.per);abrirGasto(null,{cat:'impuestos',imp:impDe(k),impPer:S.per,fecha:hoy(),aQuien:'DGII',monto:k==='sit1'?r.total:k==='santi'?num(S.cfg.anticipo):r.isrRetHecho,concepto:impDe(k)+' de '+perTxt(S.per)})}
  else if(act==='resumen')abrirResumen(b.dataset.t,id);
  else if(act==='res-cerrar')$('#dlg').innerHTML='';
  else if(act==='res-editar'){$('#dlg').innerHTML='';const o=(b.dataset.t==='c'?S.compras:S.ventas).find(x=>x.id===id);if(o)(b.dataset.t==='c'?abrirCompra:abrirVenta)(o)}
@@ -1134,6 +1314,8 @@ document.addEventListener('click',async e=>{
  else if(act==='ext-add'){F.ext.add(b.dataset.x);pintarExt();const i=$('#'+EXT_ID[b.dataset.x][0]);if(i)i.focus()}
  else if(act==='ext-quitar'){const k=b.dataset.x;EXT_ID[k].forEach(id=>{const i=$('#'+id);if(i)i.value=''});F.ext.delete(k);pintarExt();vivoC()}
  else if(act==='propina10'){const c=leerC(),x=r2((c.serv+c.bienes)*.1);$('#f-prop10').value=x?m2(x):'';vivoC();if(!x)toast('Primero pon el monto de la factura')}
+ else if(act==='ret-emp'){const c=leerC(),f=c.fechaPago||c.fecha||hoy(),q=tasaPF(f);mostrarExt(['ret']);$('#f-pago').value=f;$('#f-iret').value=c.itbis?m2(c.itbis):'';$('#f-isr').value=m2(c.serv*q/100);$('#f-tret').value=c.tbs===3?1:2;vivoC();toast('ITBIS completo e ISR al '+q+' %')}
+ else if(act==='cuota'){const k='A'+S.per.slice(0,4),q=b.dataset.k;await guardarMes(k,{[q]:mes(k)[q]?'':hoy()})}
  else if(act==='ret-pf'){const v=leerV();if(!v.monto){toast('Primero pon el monto de la factura');return}const f=v.fechaRet||v.fecha||hoy(),p=f<'2026-07-01'?10:15;$('#f-iret').value=v.itbis?m2(v.itbis):'';$('#f-isr').value=m2(v.monto*p/100);$('#f-fret').value=f;$('#f-iret').closest('details').open=true;vivoV();toast('ITBIS completo e ISR al '+p+' %. Compáralo con tu comprobante de retención')}
  else if(act==='sin-c'){S.sinC=b.checked;render()}
  else if(act==='sin-v'){S.sinV=b.checked;render()}
@@ -1144,12 +1326,12 @@ document.addEventListener('click',async e=>{
  else if(act==='borrar-seq'){const q=F.orig;if(await confirmar('¿Eliminar la secuencia '+q.tipo+'?','Tus facturas no se borran.','Eliminar')){await borrar('secuencias',q.id);toast('Secuencia eliminada')}else abrirSeq(q)}
  else if(act==='modo'){const m=mes(b.dataset.k),v=b.dataset.m,on=!m[v];await guardarMes(b.dataset.k,{atr:v==='atr'&&on,rect:v==='rect'&&on})}
  else if(act==='pend-add'){const a=$('#p-a').value+$('#p-m').value,z=ultVencido();if(a>z){toast('Elige un mes que ya haya vencido');return}
-  b.disabled=true;b.textContent='Agregando…';const l=[];for(let p=a;p<=z;p=perMas(p,1))l.push(p);for(let y=+a.slice(0,4);y+1+'-03-31'<hoy();y++)l.push('A'+y);
+  b.disabled=true;b.textContent='Agregando…';const l=[];for(let p=a;p<=z;p=perMas(p,1))if(regDe(p.slice(0,4))==='ord')l.push(p);for(let y=+a.slice(0,4);limAnual(y)<hoy();y++)l.push('A'+y);
   try{for(const p of l){const m=mes(p);if(!m.atr&&!m.rect)await guardarMes(p,{atr:true})}render();toast('Lista creada')}catch(err){render();toast('No se pudo completar la lista: '+(err.message||'error'))}}
- else if(act==='pend-del'){const k=b.dataset.k;if(await confirmar('¿Quitar '+(k[0]==='A'?'el IR-1 de '+k.slice(1):perTxt(k))+' de la lista?','Tus facturas no se borran.','Quitar'))await guardarMes(k,{atr:false,rect:false})}
- else if(act==='pend-ir'){const k=b.dataset.k;if(k[0]==='A'){S.per=k.slice(1)+'12';S.tabR='ir1'}else{S.per=k;S.tabR='606'}ir('reportes')}
+ else if(act==='pend-del'){const k=b.dataset.k;if(await confirmar('¿Quitar '+(k[0]==='A'?nomAnual(k.slice(1))+' de '+k.slice(1):perTxt(k))+' de la lista?','Tus facturas no se borran.','Quitar'))await guardarMes(k,{atr:false,rect:false})}
+ else if(act==='pend-ir'){const k=b.dataset.k;if(k[0]==='A'){S.per=k.slice(1)+'12';S.tabR=esPF()?'ir1':'ir2'}else{S.per=k;S.tabR='606'}ir('reportes')}
  else if(act==='marcar-a'){const k='A'+S.per.slice(0,4),m=mes(k);await guardarMes(k,{sir1:m.sir1?'':hoy()});toast(m.sir1?'Envío desmarcado':'Marcado como enviado')}
- else if(act==='csv-a'){const Y=S.per.slice(0,4);if(await bajar('Resumen IR-1 '+Y+'.csv',csvIR1(Y)))toast('Archivo listo')}
+ else if(act==='csv-a'){const Y=S.per.slice(0,4);if(await bajar('Resumen '+nomAnual(Y)+' '+Y+'.csv',csvIR1(Y)))toast('Archivo listo')}
  else if(act==='incl-e'){await guardarMes(S.per,{inclE:b.checked})}
  else if(act==='usar-ncf'){$('#f-ncf').value=b.dataset.n;b.remove();vivoV()}
  else if(act==='marcar'){const k=b.dataset.k,m=mes(S.per);await guardarMes(S.per,{[k]:m[k]?'':hoy()});toast(m[k]?'Envío desmarcado':'Marcado como enviado')}
@@ -1196,7 +1378,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.dataset.per){S.per=t.dataset.per==='a'?t.value+S.per.slice(4):S.per.slice(0,4)+t.value;render();return}
- if(t.id==='c-tipo'){document.querySelectorAll('.soc').forEach(x=>x.hidden=t.value!=='empresa');return}
+ if(/^[cg]-(tipo|reg)$/.test(t.id)){verPerfil(t.id[0]);return}
+ if(t.dataset.r17){await guardarMes(S.per,{[t.dataset.r17]:t.value.trim()===''?'':num(t.value)});return}
  if(t.dataset.pend){const[k,c]=t.dataset.pend.split('|');await guardarMes(k,{[c]:t.value==='e'?(mes(k)[c]||hoy()):'',['na_'+c]:t.value==='n'});return}
  if(t.dataset.op){const p=t.dataset.op,v=t.value.trim();await guardarMes(p,{opIT1:v===''?'':num(v),...(v!==''&&!mes(p).sit1?{sit1:'antes'}:{})});return}
  if(t.dataset.ry){await guardarMes('A'+S.per.slice(0,4),{[t.dataset.ry]:t.value.trim()===''?'':num(t.value)});return}
@@ -1242,9 +1425,14 @@ document.addEventListener('submit',async e=>{
   const nombre=$('#k-nom').value.trim(),rnc=dig($('#k-rnc').value);if(!nombre){$('#k-err').textContent='Pon el nombre.';return}
   if(rnc&&!tipoIdDe(rnc)){$('#k-err').textContent='El RNC o cédula debe tener 9 u 11 dígitos.';return}
   await guardar('contactos',F.orig?F.orig.id:nuevoId(),{tipo:F.ktipo,nombre,rnc,tbs:F.ktipo==='suplidor'?(+$('#k-tbs').value||''):''});cerrar();toast('Guardado');
+ }else if(f.id==='f-reg'){
+  const rnc=dig($('#g-rnc').value),er=$('#g-err'),mal=$('#g-reg').value==='?'?'Dinos si estás en el RST. Si no lo sabes, elige «No sé».':!$('#g-razon').value.trim()?'Escribe tu nombre o la razón social.':malRNC(rnc,$('#g-tipo').value);
+  if(mal){er.textContent=mal;return}
+  S.cfg={...S.cfg,...leerPerfil('g'),razon:$('#g-razon').value.trim(),rnc};f.querySelector('[type=submit]').disabled=true;
+  try{await enCola(db.doc('config/main').set(S.cfg));$('#dlg').innerHTML='';render();toast('Listo: la app quedó ajustada a tu registro')}catch{er.textContent='No se pudo guardar. Revisa tu conexión.';f.querySelector('[type=submit]').disabled=false}
  }else if(f.id==='f-cfg'){
-  const rnc=dig($('#c-rnc').value);if(!tipoIdDe(rnc)){toast('El RNC debe tener 9 dígitos, o 11 si usas cédula');return}
-  S.cfg={razon:$('#c-razon').value.trim(),rnc,nombre:$('#c-nom').value.trim(),socio1:$('#c-s1').value.trim(),socio2:$('#c-s2').value.trim(),act:$('#c-act').value,tipo:$('#c-tipo').value};
+  const rnc=dig($('#c-rnc').value),mal=malRNC(rnc,$('#c-tipo').value);if(mal){toast(mal);$('#c-rnc').focus();return}
+  S.cfg={...S.cfg,...leerPerfil('c'),razon:$('#c-razon').value.trim(),rnc,nombre:$('#c-nom').value.trim(),socio1:$('#c-s1').value.trim(),socio2:$('#c-s2').value.trim(),anticipo:String(num($('#c-antic').value)||'')};
   try{S.cfgSucio=false;await enCola(db.doc('config/main').set(S.cfg));render();toast('Ajustes guardados')}catch(err){toast('No se pudieron guardar los ajustes')}
  }
 });
@@ -1283,6 +1471,6 @@ window.App={toast,confirmar,iniciar(n){
   S[col]=s.docs.map(d=>({id:d.id,...d.data()}));if(firme)S.carg[col]=true;
   if(listo()){clearTimeout(espera);setBanner('')}render();
  },()=>{clearTimeout(espera);setBanner('No se pudieron cargar los datos. Recarga la página.')}));
- db.doc('config/main').onSnapshot(s=>{if(s.exists)S.cfg={...DEF,...s.data()};render()},()=>{});
+ db.doc('config/main').onSnapshot({includeMetadataChanges:true},s=>{const n=s.exists?{...DEF,...s.data()}:S.cfg,cam=JSON.stringify(n)!==JSON.stringify(S.cfg);S.cfg=n;if(cam)render();if(!S.preg&&(!s.metadata.fromCache||(s.exists&&!navigator.onLine))){S.preg=true;if(!S.cfg.perfil)abrirRegistro()}},()=>{});
 }};
 }
